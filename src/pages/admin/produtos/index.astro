@@ -1,0 +1,189 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import StatusBadge from '../../../components/StatusBadge.astro';
+import { getAdminContext } from '../../../lib/auth.js';
+import { fetchAdminProducts } from '../../../lib/admin.js';
+import { AVAILABILITY_STATUS_LABELS, PUBLICATION_STATUS_LABELS } from '../../../lib/constants.js';
+import { formatDateTime, formatPrice } from '../../../lib/format.js';
+
+const adminCtx = await getAdminContext(Astro.request, Astro.cookies);
+if (!adminCtx.user) {
+  return Astro.redirect('/admin/login?next=/admin/produtos');
+}
+if (!adminCtx.isAdmin) {
+  return Astro.redirect('/admin/login?erro=sem_permissao');
+}
+
+const q = Astro.url.searchParams.get('q') || '';
+const status = Astro.url.searchParams.get('status') || '';
+const availability = Astro.url.searchParams.get('availability') || '';
+const deleted = Astro.url.searchParams.get('excluido') === '1';
+
+const res = await fetchAdminProducts(adminCtx.supabase, { q, status, availability });
+---
+
+<AdminLayout title="Produtos" userEmail={adminCtx.user.email} role={adminCtx.role}>
+  <div class="section-header">
+    <div>
+      <p class="eyebrow">Gerenciamento</p>
+      <h1>Produtos</h1>
+    </div>
+    <a href="/admin/produtos/novo" class="btn btn--primary btn--sm">+ Novo produto</a>
+  </div>
+
+  {deleted && (
+    <div class="notice notice--success" role="status" style="margin-block-end: 1.25rem;">
+      <p class="small">Produto excluído com sucesso.</p>
+    </div>
+  )}
+
+  <div id="admin-products-feedback" class="notice" role="status" hidden style="margin-block-end: 1.25rem;"></div>
+
+  <search aria-label="Filtrar produtos no painel">
+    <form class="filter-panel" method="GET" action="/admin/produtos">
+      <div class="form-grid-2" style="grid-template-columns: 2fr 1fr 1fr auto; align-items: end;">
+        <div class="field">
+          <label for="adm-q">Buscar</label>
+          <input type="search" id="adm-q" name="q" value={q} placeholder="Nome ou slug" />
+        </div>
+
+        <div class="field">
+          <label for="adm-status">Publicação</label>
+          <select id="adm-status" name="status">
+            <option value="">Todos</option>
+            {Object.entries(PUBLICATION_STATUS_LABELS).map(([val, label]) => (
+              <option value={val} selected={status === val}>{label}</option>
+            ))}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="adm-avail">Disponibilidade</label>
+          <select id="adm-avail" name="availability">
+            <option value="">Todas</option>
+            {Object.entries(AVAILABILITY_STATUS_LABELS).map(([val, label]) => (
+              <option value={val} selected={availability === val}>{label}</option>
+            ))}
+          </select>
+        </div>
+
+        <button type="submit" class="btn btn--secondary btn--sm" style="min-block-size: 2.75rem;">
+          Filtrar
+        </button>
+      </div>
+    </form>
+  </search>
+
+  {!res.ok ? (
+    <div class="notice notice--error" role="alert">
+      <p class="small">{res.error}</p>
+    </div>
+  ) : res.products.length === 0 ? (
+    <div class="empty-state">
+      <p class="muted">Nenhum produto encontrado com os filtros atuais.</p>
+      <a href="/admin/produtos/novo" class="btn btn--primary btn--sm">Cadastrar primeiro produto</a>
+    </div>
+  ) : (
+    <div class="table-wrapper" tabindex="0" role="region" aria-label="Lista de produtos">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Produto</th>
+            <th>Preço</th>
+            <th>Publicação</th>
+            <th>Disponibilidade</th>
+            <th>Destaque</th>
+            <th>Atualizado</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {res.products.map((product) => (
+            <tr data-product-row={product.id}>
+              <td>
+                <strong><a href={`/admin/produtos/${product.id}`}>{product.name}</a></strong>
+                <div class="small muted">/{product.slug}</div>
+              </td>
+              <td>{formatPrice(product.price)}</td>
+              <td><StatusBadge type="publication" value={product.publication_status} /></td>
+              <td><StatusBadge type="availability" value={product.availability_status} /></td>
+              <td>{product.featured ? 'Sim' : 'Não'}</td>
+              <td class="small muted">{formatDateTime(product.updated_at)}</td>
+              <td>
+                <div class="row-actions">
+                  <a href={`/admin/produtos/${product.id}`} class="btn btn--secondary btn--sm">Editar</a>
+                  {product.publication_status === 'published' ? (
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm js-quick-action"
+                      data-id={product.id}
+                      data-patch={JSON.stringify({ publication_status: 'archived' })}
+                    >
+                      Arquivar
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      class="btn btn--secondary btn--sm js-quick-action"
+                      data-id={product.id}
+                      data-patch={JSON.stringify({ publication_status: 'published' })}
+                    >
+                      Publicar
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    class="btn btn--secondary btn--sm js-quick-action"
+                    data-id={product.id}
+                    data-patch={JSON.stringify({ featured: !product.featured })}
+                  >
+                    {product.featured ? 'Remover destaque' : 'Destacar'}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
+
+  <script>
+    const feedback = document.getElementById('admin-products-feedback');
+
+    document.querySelectorAll('.js-quick-action').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (!(btn instanceof HTMLButtonElement)) return;
+        const id = btn.dataset.id;
+        const patch = JSON.parse(btn.dataset.patch || '{}');
+        btn.disabled = true;
+
+        try {
+          const res = await fetch(`/api/admin/products/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(patch),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            if (feedback) {
+              feedback.className = 'notice notice--error';
+              feedback.textContent = data.error || 'Erro ao atualizar produto.';
+              feedback.hidden = false;
+            }
+            btn.disabled = false;
+            return;
+          }
+          window.location.reload();
+        } catch {
+          if (feedback) {
+            feedback.className = 'notice notice--error';
+            feedback.textContent = 'Erro de conexão com o servidor.';
+            feedback.hidden = false;
+          }
+          btn.disabled = false;
+        }
+      });
+    });
+  </script>
+</AdminLayout>

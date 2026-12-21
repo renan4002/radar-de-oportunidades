@@ -1,0 +1,135 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getAdminContext } from '../../lib/auth.js';
+import { sanitizeNextPath } from '../../lib/security.js';
+
+const adminCtx = await getAdminContext(Astro.request, Astro.cookies);
+if (adminCtx.isAdmin) {
+  return Astro.redirect(sanitizeNextPath(Astro.url.searchParams.get('next'), '/admin'));
+}
+
+const nextPath = sanitizeNextPath(Astro.url.searchParams.get('next'), '/admin');
+const loggedOut = Astro.url.searchParams.get('saiu') === '1';
+const errorParam = Astro.url.searchParams.get('erro');
+---
+
+<BaseLayout title="Acesso administrativo" noindex={true}>
+  <section class="auth-shell">
+    <div class="auth-card">
+      <p class="eyebrow">Área restrita</p>
+      <h1 style="font-size: 1.7rem;">Painel Administrativo</h1>
+      <p class="small muted">
+        Acesso exclusivo para administradores autorizados. Não há cadastro público de contas.
+      </p>
+
+      {!adminCtx.configured && (
+        <div class="notice notice--warning" role="alert" style="margin-block-end: 1rem;">
+          <p class="small">
+            Supabase não configurado. Defina as variáveis no arquivo <code>.env</code>.
+          </p>
+        </div>
+      )}
+
+      {loggedOut && (
+        <div class="notice notice--success" role="status" style="margin-block-end: 1rem;">
+          <p class="small">Sessão encerrada com segurança.</p>
+        </div>
+      )}
+
+      {errorParam === 'sem_permissao' && (
+        <div class="notice notice--error" role="alert" style="margin-block-end: 1rem;">
+          <p class="small">Sua conta não possui autorização administrativa.</p>
+        </div>
+      )}
+
+      <div id="login-error" class="notice notice--error" role="alert" hidden style="margin-block-end: 1rem;"></div>
+
+      <form id="login-form" method="POST" action="/api/auth/login">
+        <input type="hidden" name="next" value={nextPath} />
+
+        <div class="field" style="margin-block-end: 1rem;">
+          <label for="login-email">E-mail</label>
+          <input
+            type="email"
+            id="login-email"
+            name="email"
+            required
+            autocomplete="email"
+            autocorrect="off"
+            autocapitalize="none"
+            spellcheck="false"
+          />
+        </div>
+
+        <div class="field" style="margin-block-end: 1.25rem;">
+          <label for="login-password">Senha</label>
+          <input
+            type="password"
+            id="login-password"
+            name="password"
+            required
+            minlength="6"
+            autocomplete="current-password"
+          />
+        </div>
+
+        <button type="submit" id="login-submit" class="btn btn--primary" style="inline-size: 100%;">
+          Entrar no painel
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <script>
+    const form = document.getElementById('login-form');
+    const errBox = document.getElementById('login-error');
+    const submitBtn = document.getElementById('login-submit');
+
+    if (form instanceof HTMLFormElement) {
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (errBox) errBox.hidden = true;
+
+        const fd = new FormData(form);
+        const payload = {
+          email: String(fd.get('email') ?? ''),
+          password: String(fd.get('password') ?? ''),
+          next: String(fd.get('next') ?? '/admin'),
+        };
+
+        if (submitBtn instanceof HTMLButtonElement) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Verificando…';
+        }
+
+        try {
+          const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+
+          if (!res.ok) {
+            if (errBox) {
+              errBox.textContent = data.error || 'Falha ao autenticar.';
+              errBox.hidden = false;
+            }
+            return;
+          }
+          window.location.href = data.redirectTo || '/admin';
+        } catch {
+          if (errBox) {
+            errBox.textContent = 'Erro de conexão com o servidor.';
+            errBox.hidden = false;
+          }
+        } finally {
+          if (submitBtn instanceof HTMLButtonElement) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Entrar no painel';
+          }
+        }
+      });
+    }
+  </script>
+</BaseLayout>

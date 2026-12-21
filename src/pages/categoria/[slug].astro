@@ -1,0 +1,91 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ProductCard from '../../components/ProductCard.astro';
+import Pagination from '../../components/Pagination.astro';
+import SystemNotice from '../../components/SystemNotice.astro';
+import { getRuntimeEnv } from '../../lib/env.js';
+import { isValidSlug } from '../../lib/security.js';
+import { parseCatalogParams } from '../../lib/validation.js';
+import { fetchPublicCatalog } from '../../lib/catalog.js';
+
+const { slug } = Astro.params;
+if (!isValidSlug(slug)) {
+  Astro.response.status = 404;
+}
+
+const env = await getRuntimeEnv();
+const params = parseCatalogParams(Astro.url.searchParams);
+params.category = isValidSlug(slug) ? slug : '';
+
+const result = await fetchPublicCatalog(env, params);
+const category = result.categories.find((c) => c.slug === slug) || null;
+
+if (result.status === 'ok' && !category) {
+  Astro.response.status = 404;
+}
+---
+
+<BaseLayout
+  title={category ? category.name : 'Categoria'}
+  description={
+    category?.description ||
+    `Explore os produtos digitais selecionados na categoria ${category?.name || slug}.`
+  }
+>
+  <section class="section section--tight">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Caminho de navegação">
+        <a href="/">Início</a>
+        <span aria-hidden="true">/</span>
+        <a href="/catalogo">Catálogo</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{category?.name || slug}</span>
+      </nav>
+
+      {result.status !== 'ok' ? (
+        <SystemNotice status={result.status} error={result.error} />
+      ) : !category ? (
+        <div class="empty-state">
+          <h1>Categoria não encontrada</h1>
+          <p class="muted">A categoria solicitada não existe ou foi removida.</p>
+          <a href="/catalogo" class="btn btn--primary btn--sm">Voltar ao catálogo</a>
+        </div>
+      ) : (
+        <>
+          <p class="eyebrow">Categoria</p>
+          <h1>{category.name}</h1>
+          {category.description && <p class="lead">{category.description}</p>}
+
+          <div class="filter-actions" style="margin-block-end: 1.75rem;">
+            <a href={`/catalogo?categoria=${encodeURIComponent(category.slug)}`} class="btn btn--secondary btn--sm">
+              Filtrar por preço nesta categoria
+            </a>
+          </div>
+
+          {result.items.length > 0 ? (
+            <>
+              <div class="product-grid">
+                {result.items.map((product) => (
+                  <ProductCard product={product} />
+                ))}
+              </div>
+
+              <Pagination
+                page={result.page}
+                totalPages={result.totalPages}
+                baseUrl={`/categoria/${category.slug}`}
+                searchParams={Astro.url.searchParams}
+              />
+            </>
+          ) : (
+            <div class="empty-state">
+              <p class="muted" style="margin-block-end: 0;">
+                Ainda não há produtos publicados nesta categoria.
+              </p>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  </section>
+</BaseLayout>

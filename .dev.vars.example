@@ -1,0 +1,5 @@
+PUBLIC_SUPABASE_URL=https://seu-projeto.supabase.co
+PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_substitua_aqui
+SUPABASE_SECRET_KEY=
+PUBLIC_SITE_URL=http://localhost:4321
+ALLOWED_AFFILIATE_HOSTS=pay.hotmart.com,go.hotmart.com,hotmart.com,hotm.art

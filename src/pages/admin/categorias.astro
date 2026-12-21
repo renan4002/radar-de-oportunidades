@@ -1,0 +1,250 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getAdminContext } from '../../lib/auth.js';
+import { fetchAdminCategories } from '../../lib/admin.js';
+
+const adminCtx = await getAdminContext(Astro.request, Astro.cookies);
+if (!adminCtx.user) {
+  return Astro.redirect('/admin/login?next=/admin/categorias');
+}
+if (!adminCtx.isAdmin) {
+  return Astro.redirect('/admin/login?erro=sem_permissao');
+}
+
+const catsRes = await fetchAdminCategories(adminCtx.supabase);
+---
+
+<AdminLayout title="Categorias" userEmail={adminCtx.user.email} role={adminCtx.role}>
+  <div class="section-header">
+    <div>
+      <p class="eyebrow">Organização</p>
+      <h1>Categorias</h1>
+    </div>
+  </div>
+
+  <div id="cat-feedback" class="notice" role="alert" hidden style="margin-block-end: 1.25rem;"></div>
+
+  <div class="form-grid-2" style="align-items: start;">
+    <form id="category-form" class="panel-card">
+      <h2 id="cat-form-title" style="font-size: 1.25rem;">Nova categoria</h2>
+      <input type="hidden" id="cat-id" value="" />
+
+      <div class="field" style="margin-block-end: 0.9rem;">
+        <label for="cat-name">Nome <span aria-hidden="true">*</span></label>
+        <input type="text" id="cat-name" required minlength="2" maxlength="80" placeholder="Ex.: Produtividade" />
+      </div>
+
+      <div class="field" style="margin-block-end: 0.9rem;">
+        <label for="cat-slug">Slug</label>
+        <input
+          type="text"
+          id="cat-slug"
+          maxlength="120"
+          placeholder="Gerado automaticamente"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+        />
+      </div>
+
+      <div class="field" style="margin-block-end: 1.15rem;">
+        <label for="cat-desc">Descrição</label>
+        <textarea id="cat-desc" maxlength="600" rows="3" placeholder="Breve descrição editorial da categoria."></textarea>
+      </div>
+
+      <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+        <button type="submit" id="cat-save-btn" class="btn btn--primary btn--sm">
+          Criar categoria
+        </button>
+        <button type="button" id="cat-cancel-edit" class="btn btn--secondary btn--sm" hidden>
+          Cancelar edição
+        </button>
+      </div>
+    </form>
+
+    <section>
+      {!catsRes.ok ? (
+        <div class="notice notice--error" role="alert">
+          <p class="small">{catsRes.error}</p>
+        </div>
+      ) : catsRes.categories.length === 0 ? (
+        <div class="empty-state">
+          <p class="small muted" style="margin: 0;">Nenhuma categoria cadastrada ainda.</p>
+        </div>
+      ) : (
+        <div class="table-wrapper" tabindex="0" role="region" aria-label="Categorias cadastradas">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Produtos</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody>
+              {catsRes.categories.map((cat) => (
+                <tr>
+                  <td>
+                    <strong>{cat.name}</strong>
+                    <div class="small muted">/{cat.slug}</div>
+                  </td>
+                  <td>{cat.product_count}</td>
+                  <td>
+                    <div class="row-actions">
+                      <button
+                        type="button"
+                        class="btn btn--secondary btn--sm js-edit-cat"
+                        data-cat={JSON.stringify(cat)}
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        class="btn btn--danger btn--sm js-delete-cat"
+                        data-id={cat.id}
+                        data-name={cat.name}
+                      >
+                        Excluir
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  </div>
+
+  <dialog id="delete-cat-dialog" class="confirm-dialog" aria-labelledby="del-cat-title">
+    <h2 id="del-cat-title">Excluir categoria?</h2>
+    <p class="small muted" id="del-cat-text"></p>
+    <div class="dialog-actions">
+      <button type="button" id="cancel-cat-del" class="btn btn--secondary btn--sm">Cancelar</button>
+      <button type="button" id="confirm-cat-del" class="btn btn--danger btn--sm">Excluir</button>
+    </div>
+  </dialog>
+
+  <script>
+    const form = document.getElementById('category-form');
+    const feedback = document.getElementById('cat-feedback');
+    const formTitle = document.getElementById('cat-form-title');
+    const idInput = document.getElementById('cat-id');
+    const nameInput = document.getElementById('cat-name');
+    const slugInput = document.getElementById('cat-slug');
+    const descInput = document.getElementById('cat-desc');
+    const saveBtn = document.getElementById('cat-save-btn');
+    const cancelEditBtn = document.getElementById('cat-cancel-edit');
+
+    const delDialog = document.getElementById('delete-cat-dialog');
+    const delText = document.getElementById('del-cat-text');
+    const cancelDel = document.getElementById('cancel-cat-del');
+    const confirmDel = document.getElementById('confirm-cat-del');
+    let pendingDeleteId = null;
+
+    function showFeedback(msg, kind = 'error') {
+      if (!feedback) return;
+      feedback.className = `notice notice--${kind}`;
+      feedback.textContent = msg;
+      feedback.hidden = false;
+    }
+
+    function resetForm() {
+      if (idInput instanceof HTMLInputElement) idInput.value = '';
+      if (nameInput instanceof HTMLInputElement) nameInput.value = '';
+      if (slugInput instanceof HTMLInputElement) slugInput.value = '';
+      if (descInput instanceof HTMLTextAreaElement) descInput.value = '';
+      if (formTitle) formTitle.textContent = 'Nova categoria';
+      if (saveBtn) saveBtn.textContent = 'Criar categoria';
+      if (cancelEditBtn) cancelEditBtn.hidden = true;
+    }
+
+    cancelEditBtn?.addEventListener('click', resetForm);
+
+    document.querySelectorAll('.js-edit-cat').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!(btn instanceof HTMLButtonElement)) return;
+        const cat = JSON.parse(btn.dataset.cat || '{}');
+        if (idInput instanceof HTMLInputElement) idInput.value = cat.id || '';
+        if (nameInput instanceof HTMLInputElement) nameInput.value = cat.name || '';
+        if (slugInput instanceof HTMLInputElement) slugInput.value = cat.slug || '';
+        if (descInput instanceof HTMLTextAreaElement) descInput.value = cat.description || '';
+        if (formTitle) formTitle.textContent = `Editar: ${cat.name}`;
+        if (saveBtn) saveBtn.textContent = 'Salvar alterações';
+        if (cancelEditBtn) cancelEditBtn.hidden = false;
+        nameInput?.focus();
+      });
+    });
+
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (feedback) feedback.hidden = true;
+
+      const id = idInput instanceof HTMLInputElement ? idInput.value.trim() : '';
+      const payload = {
+        name: nameInput instanceof HTMLInputElement ? nameInput.value : '',
+        slug: slugInput instanceof HTMLInputElement ? slugInput.value : '',
+        description: descInput instanceof HTMLTextAreaElement ? descInput.value : '',
+      };
+
+      const url = id ? `/api/admin/categories/${id}` : '/api/admin/categories';
+      const method = id ? 'PATCH' : 'POST';
+
+      if (saveBtn instanceof HTMLButtonElement) saveBtn.disabled = true;
+      try {
+        const res = await fetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showFeedback(data.error || 'Não foi possível salvar a categoria.', 'error');
+          return;
+        }
+        window.location.reload();
+      } catch {
+        showFeedback('Erro de conexão ao salvar categoria.', 'error');
+      } finally {
+        if (saveBtn instanceof HTMLButtonElement) saveBtn.disabled = false;
+      }
+    });
+
+    document.querySelectorAll('.js-delete-cat').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (!(btn instanceof HTMLButtonElement) || !(delDialog instanceof HTMLDialogElement)) return;
+        pendingDeleteId = btn.dataset.id || null;
+        if (delText) {
+          delText.textContent = `Deseja excluir a categoria "${btn.dataset.name}"? Os vínculos com produtos serão removidos, mas os produtos permanecerão cadastrados.`;
+        }
+        delDialog.showModal();
+      });
+    });
+
+    cancelDel?.addEventListener('click', () => {
+      pendingDeleteId = null;
+      if (delDialog instanceof HTMLDialogElement) delDialog.close();
+    });
+
+    confirmDel?.addEventListener('click', async () => {
+      if (!pendingDeleteId) return;
+      if (confirmDel instanceof HTMLButtonElement) confirmDel.disabled = true;
+      try {
+        const res = await fetch(`/api/admin/categories/${pendingDeleteId}`, { method: 'DELETE' });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          if (delDialog instanceof HTMLDialogElement) delDialog.close();
+          showFeedback(data.error || 'Erro ao excluir categoria.', 'error');
+          return;
+        }
+        window.location.reload();
+      } catch {
+        if (delDialog instanceof HTMLDialogElement) delDialog.close();
+        showFeedback('Erro de conexão ao excluir categoria.', 'error');
+      } finally {
+        if (confirmDel instanceof HTMLButtonElement) confirmDel.disabled = false;
+      }
+    });
+  </script>
+</AdminLayout>

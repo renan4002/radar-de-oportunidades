@@ -1,0 +1,469 @@
+---
+import { AVAILABILITY_STATUS_LABELS, PUBLICATION_STATUS_LABELS } from '../lib/constants.js';
+
+const { product = null, categories = [], mode = 'create' } = Astro.props;
+const isEdit = mode === 'edit' && Boolean(product);
+const selectedCategoryIds = new Set((product?.categories || []).map((c) => c.id));
+---
+
+<form
+  id="product-form"
+  class="panel-card"
+  data-mode={mode}
+  data-product-id={product?.id || ''}
+  novalidate
+>
+  <div id="form-feedback" class="notice" hidden role="alert" style="margin-block-end: 1.25rem;"></div>
+
+  <div class="form-grid-2">
+    <div class="field">
+      <label for="prod-name">Nome do produto <span aria-hidden="true">*</span></label>
+      <input
+        type="text"
+        id="prod-name"
+        name="name"
+        required
+        minlength="2"
+        maxlength="160"
+        value={product?.name || ''}
+        placeholder="Ex.: Guia Prático de Organização Pessoal"
+      />
+      <span class="field-error" data-error-for="name" hidden></span>
+    </div>
+
+    <div class="field">
+      <label for="prod-slug">Slug da URL</label>
+      <input
+        type="text"
+        id="prod-slug"
+        name="slug"
+        maxlength="120"
+        value={product?.slug || ''}
+        placeholder="Gerado automaticamente pelo nome"
+        autocorrect="off"
+        autocapitalize="none"
+        spellcheck="false"
+      />
+      <span class="hint">Usado em <code>/produto/slug</code> e <code>/go/slug</code>.</span>
+      <span class="field-error" data-error-for="slug" hidden></span>
+    </div>
+  </div>
+
+  <div class="field" style="margin-block-start: 1rem;">
+    <label for="prod-description">Descrição editorial</label>
+    <textarea
+      id="prod-description"
+      name="description"
+      maxlength="6000"
+      rows="5"
+      placeholder="Descreva objetivamente o conteúdo, formato e para quem o produto é indicado."
+    >{product?.description || ''}</textarea>
+    <span class="hint">Separe parágrafos com uma linha em branco. Evite promessas exageradas.</span>
+    <span class="field-error" data-error-for="description" hidden></span>
+  </div>
+
+  <div class="form-grid-2" style="margin-block-start: 1rem;">
+    <div class="field">
+      <label for="prod-price">Preço atual (R$) <span aria-hidden="true">*</span></label>
+      <input
+        type="number"
+        id="prod-price"
+        name="price"
+        required
+        min="0"
+        max="999999.99"
+        step="0.01"
+        inputmode="decimal"
+        value={product ? product.price : ''}
+        placeholder="0.00"
+      />
+      <span class="hint">Use 0 para produtos gratuitos.</span>
+      <span class="field-error" data-error-for="price" hidden></span>
+    </div>
+
+    <div class="field">
+      <label for="prod-original-price">Preço anterior (R$ — opcional)</label>
+      <input
+        type="number"
+        id="prod-original-price"
+        name="original_price"
+        min="0"
+        max="999999.99"
+        step="0.01"
+        inputmode="decimal"
+        value={product?.original_price ?? ''}
+        placeholder="Deixe em branco se não houver referência válida"
+      />
+      <span class="hint">Exibido somente se for estritamente maior que o preço atual.</span>
+      <span class="field-error" data-error-for="original_price" hidden></span>
+    </div>
+  </div>
+
+  <div class="field" style="margin-block-start: 1rem;">
+    <label for="prod-affiliate-url">Link de afiliado Hotmart (HTTPS) <span aria-hidden="true">*</span></label>
+    <input
+      type="url"
+      id="prod-affiliate-url"
+      name="affiliate_url"
+      required
+      maxlength="1000"
+      value={product?.affiliate_url || ''}
+      placeholder="https://go.hotmart.com/..."
+      autocorrect="off"
+      autocapitalize="none"
+      spellcheck="false"
+    />
+    <span class="hint">Aceita apenas domínios permitidos da Hotmart com HTTPS.</span>
+    <span class="field-error" data-error-for="affiliate_url" hidden></span>
+  </div>
+
+  <div class="form-grid-2" style="margin-block-start: 1rem;">
+    <div class="field">
+      <label for="prod-image-url">URL da imagem (HTTPS)</label>
+      <input
+        type="url"
+        id="prod-image-url"
+        name="image_url"
+        maxlength="1000"
+        value={product?.image_url || ''}
+        placeholder="https://..."
+        autocorrect="off"
+        autocapitalize="none"
+        spellcheck="false"
+      />
+      <span class="field-error" data-error-for="image_url" hidden></span>
+    </div>
+
+    <div class="field">
+      <label for="prod-image-file">Ou enviar imagem (Supabase Storage)</label>
+      <input
+        type="file"
+        id="prod-image-file"
+        accept="image/jpeg,image/png,image/webp,image/avif"
+      />
+      <span id="upload-status" class="hint" aria-live="polite">JPEG, PNG, WebP ou AVIF até 5 MB.</span>
+    </div>
+  </div>
+
+  <div id="image-preview-wrap" style="margin-block-start: 0.75rem;" hidden={!product?.image_url}>
+    <img
+      id="image-preview"
+      class="image-preview"
+      src={product?.image_url || ''}
+      alt="Prévia da imagem do produto"
+    />
+  </div>
+
+  <div class="form-grid-2" style="margin-block-start: 1.25rem;">
+    <div class="field">
+      <label for="prod-pub-status">Status de publicação</label>
+      <select id="prod-pub-status" name="publication_status">
+        {Object.entries(PUBLICATION_STATUS_LABELS).map(([val, label]) => (
+          <option value={val} selected={(product?.publication_status || 'draft') === val}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="prod-avail-status">Disponibilidade manual</label>
+      <select id="prod-avail-status" name="availability_status">
+        {Object.entries(AVAILABILITY_STATUS_LABELS).map(([val, label]) => (
+          <option value={val} selected={(product?.availability_status || 'pending_verification') === val}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </div>
+  </div>
+
+  <div class="form-grid-2" style="margin-block-start: 1rem;">
+    <div class="checkbox-row">
+      <input
+        type="checkbox"
+        id="prod-featured"
+        name="featured"
+        checked={Boolean(product?.featured)}
+      />
+      <label for="prod-featured">Exibir nos destaques da página inicial</label>
+    </div>
+
+    <div class="checkbox-row">
+      <input
+        type="checkbox"
+        id="prod-mark-checked"
+        name="mark_checked"
+        checked={!isEdit}
+      />
+      <label for="prod-mark-checked">Atualizar data de verificação manual agora</label>
+    </div>
+  </div>
+
+  <fieldset class="field-group" style="margin-block-start: 1.25rem;">
+    <legend>Categorias vinculadas (múltipla seleção)</legend>
+    {categories.length > 0 ? (
+      <div class="categories-checklist">
+        {categories.map((cat) => (
+          <div class="checkbox-row">
+            <input
+              type="checkbox"
+              id={`cat-${cat.id}`}
+              name="category_ids"
+              value={cat.id}
+              checked={selectedCategoryIds.has(cat.id)}
+            />
+            <label for={`cat-${cat.id}`}>{cat.name}</label>
+          </div>
+        ))}
+      </div>
+    ) : (
+      <p class="small muted" style="margin: 0;">
+        Nenhuma categoria cadastrada ainda. <a href="/admin/categorias">Criar categoria</a>.
+      </p>
+    )}
+  </fieldset>
+
+  <div class="filter-actions" style="margin-block-start: 1.5rem; justify-content: space-between;">
+    <div style="display: flex; flex-wrap: wrap; gap: 0.65rem;">
+      <button type="submit" id="save-product-btn" class="btn btn--primary">
+        {isEdit ? 'Salvar alterações' : 'Cadastrar produto'}
+      </button>
+      <a href="/admin/produtos" class="btn btn--secondary">Cancelar</a>
+    </div>
+
+    {isEdit && (
+      <button type="button" id="open-delete-dialog" class="btn btn--danger btn--sm">
+        Excluir produto
+      </button>
+    )}
+  </div>
+</form>
+
+{isEdit && (
+  <dialog id="delete-product-dialog" class="confirm-dialog" aria-labelledby="del-title">
+    <h2 id="del-title">Excluir produto?</h2>
+    <p class="small muted">
+      Esta ação remove permanentemente <strong>{product.name}</strong> e seus registros de cliques.
+      Se preferir apenas ocultá-lo do catálogo, altere o status para <strong>Arquivado</strong>.
+    </p>
+    <div class="dialog-actions">
+      <button type="button" id="cancel-delete-btn" class="btn btn--secondary btn--sm">
+        Cancelar
+      </button>
+      <button type="button" id="confirm-delete-btn" class="btn btn--danger btn--sm">
+        Confirmar exclusão
+      </button>
+    </div>
+  </dialog>
+)}
+
+<script>
+  const form = document.getElementById('product-form');
+  const feedback = document.getElementById('form-feedback');
+  const saveBtn = document.getElementById('save-product-btn');
+  const fileInput = document.getElementById('prod-image-file');
+  const imageUrlInput = document.getElementById('prod-image-url');
+  const uploadStatus = document.getElementById('upload-status');
+  const previewWrap = document.getElementById('image-preview-wrap');
+  const previewImg = document.getElementById('image-preview');
+  const nameInput = document.getElementById('prod-name');
+  const slugInput = document.getElementById('prod-slug');
+
+  function showFeedback(message, kind = 'error') {
+    if (!feedback) return;
+    feedback.className = `notice notice--${kind}`;
+    feedback.textContent = message;
+    feedback.hidden = false;
+    feedback.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function clearErrors() {
+    if (feedback) feedback.hidden = true;
+    document.querySelectorAll('[data-error-for]').forEach((el) => {
+      el.textContent = '';
+      el.hidden = true;
+    });
+    document.querySelectorAll('[aria-invalid="true"]').forEach((el) => {
+      el.removeAttribute('aria-invalid');
+    });
+  }
+
+  function showFieldErrors(fieldErrors) {
+    if (!fieldErrors) return;
+    let firstInvalid = null;
+    for (const [key, msg] of Object.entries(fieldErrors)) {
+      const errEl = document.querySelector(`[data-error-for="${key}"]`);
+      const inputEl = form?.querySelector(`[name="${key}"]`);
+      if (errEl) {
+        errEl.textContent = String(msg);
+        errEl.hidden = false;
+      }
+      if (inputEl instanceof HTMLElement) {
+        inputEl.setAttribute('aria-invalid', 'true');
+        if (!firstInvalid) firstInvalid = inputEl;
+      }
+    }
+    firstInvalid?.focus();
+  }
+
+  // Gera sugestão de slug somente ao criar produto quando o campo estiver vazio
+  if (form?.dataset.mode === 'create' && nameInput instanceof HTMLInputElement && slugInput instanceof HTMLInputElement) {
+    let touchedSlug = false;
+    slugInput.addEventListener('input', () => {
+      touchedSlug = slugInput.value.trim().length > 0;
+    });
+    nameInput.addEventListener('blur', () => {
+      if (!touchedSlug && nameInput.value.trim()) {
+        slugInput.value = nameInput.value
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+      }
+    });
+  }
+
+  // Atualiza prévia da imagem quando URL mudar
+  if (imageUrlInput instanceof HTMLInputElement && previewImg instanceof HTMLImageElement && previewWrap) {
+    imageUrlInput.addEventListener('change', () => {
+      const val = imageUrlInput.value.trim();
+      if (val.startsWith('https://')) {
+        previewImg.src = val;
+        previewWrap.hidden = false;
+      } else {
+        previewWrap.hidden = true;
+      }
+    });
+  }
+
+  // Upload seguro para Supabase Storage
+  if (fileInput instanceof HTMLInputElement) {
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+
+      if (uploadStatus) uploadStatus.textContent = 'Enviando imagem…';
+      const fd = new FormData();
+      fd.append('file', file);
+
+      try {
+        const res = await fetch('/api/admin/upload', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) {
+          if (uploadStatus) uploadStatus.textContent = data.error || 'Falha no envio.';
+          return;
+        }
+        if (imageUrlInput instanceof HTMLInputElement) {
+          imageUrlInput.value = data.url || '';
+        }
+        if (previewImg instanceof HTMLImageElement && previewWrap && data.url) {
+          previewImg.src = data.url;
+          previewWrap.hidden = false;
+        }
+        if (uploadStatus) uploadStatus.textContent = 'Imagem enviada com sucesso.';
+      } catch {
+        if (uploadStatus) uploadStatus.textContent = 'Erro de conexão ao enviar imagem.';
+      }
+    });
+  }
+
+  if (form instanceof HTMLFormElement) {
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      clearErrors();
+
+      const fd = new FormData(form);
+      const payload = {
+        name: String(fd.get('name') ?? ''),
+        slug: String(fd.get('slug') ?? ''),
+        description: String(fd.get('description') ?? ''),
+        image_url: String(fd.get('image_url') ?? '').trim() || null,
+        price: fd.get('price'),
+        original_price: String(fd.get('original_price') ?? '').trim() || null,
+        affiliate_url: String(fd.get('affiliate_url') ?? ''),
+        publication_status: String(fd.get('publication_status') ?? 'draft'),
+        availability_status: String(fd.get('availability_status') ?? 'pending_verification'),
+        featured: form.querySelector('#prod-featured')?.checked ?? false,
+        mark_checked: form.querySelector('#prod-mark-checked')?.checked ?? false,
+        category_ids: fd.getAll('category_ids').map(String),
+      };
+
+      const isEdit = form.dataset.mode === 'edit';
+      const productId = form.dataset.productId;
+      const endpoint = isEdit ? `/api/admin/products/${productId}` : '/api/admin/products';
+      const method = isEdit ? 'PATCH' : 'POST';
+
+      if (saveBtn instanceof HTMLButtonElement) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Salvando…';
+      }
+
+      try {
+        const res = await fetch(endpoint, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          showFeedback(data.error || 'Não foi possível salvar o produto.', 'error');
+          showFieldErrors(data.fieldErrors);
+          return;
+        }
+
+        if (isEdit) {
+          showFeedback('Alterações salvas com sucesso.', 'success');
+        } else {
+          window.location.href = `/admin/produtos/${data.product.id}?criado=1`;
+        }
+      } catch {
+        showFeedback('Erro de conexão ao salvar. Tente novamente.', 'error');
+      } finally {
+        if (saveBtn instanceof HTMLButtonElement) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = isEdit ? 'Salvar alterações' : 'Cadastrar produto';
+        }
+      }
+    });
+  }
+
+  // Modal nativo de exclusão
+  const openDel = document.getElementById('open-delete-dialog');
+  const dialog = document.getElementById('delete-product-dialog');
+  const cancelDel = document.getElementById('cancel-delete-btn');
+  const confirmDel = document.getElementById('confirm-delete-btn');
+
+  if (openDel && dialog instanceof HTMLDialogElement) {
+    openDel.addEventListener('click', () => dialog.showModal());
+  }
+  if (cancelDel && dialog instanceof HTMLDialogElement) {
+    cancelDel.addEventListener('click', () => dialog.close());
+  }
+  if (confirmDel && dialog instanceof HTMLDialogElement && form instanceof HTMLFormElement) {
+    confirmDel.addEventListener('click', async () => {
+      const productId = form.dataset.productId;
+      confirmDel.disabled = true;
+      confirmDel.textContent = 'Excluindo…';
+      try {
+        const res = await fetch(`/api/admin/products/${productId}`, { method: 'DELETE' });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          dialog.close();
+          showFeedback(data.error || 'Não foi possível excluir o produto.', 'error');
+          return;
+        }
+        window.location.href = '/admin/produtos?excluido=1';
+      } catch {
+        dialog.close();
+        showFeedback('Erro de conexão ao excluir produto.', 'error');
+      } finally {
+        confirmDel.disabled = false;
+        confirmDel.textContent = 'Confirmar exclusão';
+      }
+    });
+  }
+</script>

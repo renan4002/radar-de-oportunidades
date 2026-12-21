@@ -1,0 +1,13 @@
+# Configuração local opcional para Supabase CLI
+project_id = "radar-de-oportunidades"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "storage"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[auth]
+enabled = true
+enable_signup = false

@@ -1,0 +1,29 @@
+---
+import { SITE_NAME } from '../lib/constants.js';
+
+const { currentPath = '/' } = Astro.props;
+
+const links = [
+  { href: '/', label: 'Início', isActive: currentPath === '/' },
+  { href: '/catalogo', label: 'Catálogo', isActive: currentPath.startsWith('/catalogo') || currentPath.startsWith('/categoria/') || currentPath.startsWith('/produto/') },
+  { href: '/sobre', label: 'Sobre', isActive: currentPath.startsWith('/sobre') },
+  { href: '/afiliados', label: 'Afiliados', isActive: currentPath.startsWith('/afiliados') },
+];
+---
+
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a href="/" class="brand" aria-label={SITE_NAME}>
+      <img src="/favicon.svg" alt="" width="30" height="30" class="brand__mark" />
+      <span>{SITE_NAME}</span>
+    </a>
+
+    <nav class="site-nav" aria-label="Navegação principal">
+      {links.map((link) => (
+        <a href={link.href} aria-current={link.isActive ? 'page' : undefined}>
+          {link.label}
+        </a>
+      ))}
+    </nav>
+  </div>
+</header>

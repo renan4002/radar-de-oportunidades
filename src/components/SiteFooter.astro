@@ -1,0 +1,40 @@
+---
+import { SITE_NAME } from '../lib/constants.js';
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="site-footer__grid">
+      <div>
+        <p class="site-footer__title">{SITE_NAME}</p>
+        <p class="small" style="color: #D5DCD3; max-inline-size: 40ch;">
+          Publicação editorial independente voltada à descoberta de produtos digitais
+          disponíveis na Hotmart. Alguns links desta plataforma são links de afiliado.
+        </p>
+      </div>
+
+      <div>
+        <p class="site-footer__title">Navegação</p>
+        <ul class="site-footer__list">
+          <li><a href="/">Página inicial</a></li>
+          <li><a href="/catalogo">Catálogo completo</a></li>
+          <li><a href="/sobre">Sobre a curadoria</a></li>
+        </ul>
+      </div>
+
+      <div>
+        <p class="site-footer__title">Transparência</p>
+        <ul class="site-footer__list">
+          <li><a href="/afiliados">Aviso de afiliados</a></li>
+          <li><a href="/privacidade">Política de privacidade</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="site-footer__bottom">
+      <span>© {year} {SITE_NAME}. Todos os direitos reservados.</span>
+      <span>Pagamentos e entrega ocorrem exclusivamente na plataforma Hotmart.</span>
+    </div>
+  </div>
+</footer>

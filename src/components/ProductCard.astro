@@ -1,0 +1,67 @@
+---
+import StatusBadge from './StatusBadge.astro';
+import { formatPrice, getValidOriginalPrice, truncateText } from '../lib/format.js';
+
+const { product } = Astro.props;
+
+const currentPriceLabel = formatPrice(product.price);
+const validOriginal = getValidOriginalPrice(product.price, product.original_price);
+const originalPriceLabel = validOriginal ? formatPrice(validOriginal) : null;
+const primaryCategory = product.categories?.[0] || null;
+const shortDescription = truncateText(product.description, 125);
+---
+
+<article class="product-card">
+  <a href={`/produto/${product.slug}`} class="product-card__media" tabindex="-1" aria-hidden="true">
+    {product.image_url ? (
+      <img
+        src={product.image_url}
+        alt={`Capa de ${product.name}`}
+        loading="lazy"
+        decoding="async"
+        width="480"
+        height="360"
+      />
+    ) : (
+      <div class="product-card__placeholder">
+        <span>{product.platform?.name || 'Hotmart'}</span>
+      </div>
+    )}
+  </a>
+
+  <div class="product-card__body">
+    <div class="product-card__meta">
+      {product.featured && <span class="badge badge--featured">Destaque</span>}
+      {primaryCategory && (
+        <a href={`/categoria/${primaryCategory.slug}`} class="badge badge--neutral" style="text-decoration: none;">
+          {primaryCategory.name}
+        </a>
+      )}
+      {product.availability_status !== 'available' && (
+        <StatusBadge type="availability" value={product.availability_status} />
+      )}
+    </div>
+
+    <h3 class="product-card__title">
+      <a href={`/produto/${product.slug}`}>{product.name}</a>
+    </h3>
+
+    {shortDescription && <p class="product-card__desc">{shortDescription}</p>}
+  </div>
+
+  <div class="product-card__footer">
+    <div class="price-block">
+      {originalPriceLabel && (
+        <span class="price-original">
+          <span class="visually-hidden">Preço anterior: </span>
+          {originalPriceLabel}
+        </span>
+      )}
+      <span class="price-current">{currentPriceLabel ?? 'Consulte'}</span>
+    </div>
+
+    <a href={`/produto/${product.slug}`} class="btn btn--secondary btn--sm">
+      Ver detalhes
+    </a>
+  </div>
+</article>

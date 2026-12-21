@@ -1,0 +1,21 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Página não encontrada" noindex={true}>
+  <section class="section">
+    <div class="container--prose">
+      <div class="empty-state">
+        <p class="eyebrow">Erro 404</p>
+        <h1>Página não encontrada</h1>
+        <p class="muted">
+          O endereço acessado não existe ou pode ter sido movido.
+        </p>
+        <div class="hero__actions" style="justify-content: center;">
+          <a href="/" class="btn btn--primary btn--sm">Voltar ao início</a>
+          <a href="/catalogo" class="btn btn--secondary btn--sm">Ver catálogo</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

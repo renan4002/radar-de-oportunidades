@@ -1,0 +1,62 @@
+---
+import '../styles/global.css';
+import { SITE_NAME } from '../lib/constants.js';
+
+const { title = 'Painel Administrativo', userEmail = '', role = '' } = Astro.props;
+const pathname = Astro.url.pathname;
+
+const navItems = [
+  { href: '/admin', label: 'Resumo', match: (p) => p === '/admin' || p === '/admin/' },
+  { href: '/admin/produtos', label: 'Produtos', match: (p) => p.startsWith('/admin/produtos') },
+  { href: '/admin/categorias', label: 'Categorias', match: (p) => p.startsWith('/admin/categorias') },
+];
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{title} — Admin | {SITE_NAME}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#admin-main">Ir para o conteúdo</a>
+    <header class="admin-header">
+      <div class="container admin-header__inner">
+        <a href="/admin" class="brand" style="color: #F5F2EA;">
+          <img src="/favicon.svg" alt="" width="28" height="28" class="brand__mark" />
+          <span>Radar · Admin</span>
+        </a>
+        <nav class="admin-nav" aria-label="Navegação administrativa">
+          {navItems.map((item) => (
+            <a href={item.href} aria-current={item.match(pathname) ? 'page' : undefined}>
+              {item.label}
+            </a>
+          ))}
+          <a href="/" target="_blank" rel="noopener">Ver site</a>
+          {userEmail && (
+            <form method="POST" action="/api/auth/logout" style="display:inline;margin:0;">
+              <button type="submit" class="btn btn--secondary btn--sm">
+                Sair
+              </button>
+            </form>
+          )}
+        </nav>
+      </div>
+    </header>
+
+    <main id="admin-main" class="section section--tight" tabindex="-1">
+      <div class="container">
+        {userEmail && (
+          <p class="small muted" style="margin-block-end: 1.25rem;">
+            Sessão ativa: <strong>{userEmail}</strong>
+            {role ? ` (${role})` : ''}
+          </p>
+        )}
+        <slot />
+      </div>
+    </main>
+  </body>
+</html>

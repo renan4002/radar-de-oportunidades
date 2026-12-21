@@ -1,0 +1,57 @@
+---
+import '../styles/global.css';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { SITE_NAME, SITE_TAGLINE } from '../lib/constants.js';
+import { getRuntimeEnv } from '../lib/env.js';
+
+const {
+  title,
+  description = SITE_TAGLINE,
+  canonicalPath,
+  ogType = 'website',
+  ogImage = null,
+  noindex = false,
+} = Astro.props;
+
+const env = await getRuntimeEnv();
+const baseSiteUrl = (env.PUBLIC_SITE_URL || Astro.site?.toString() || 'http://localhost:4321').replace(/\/$/, '');
+const fullTitle = title ? `${title} — ${SITE_NAME}` : `${SITE_NAME} — Curadoria de Produtos Digitais`;
+const canonicalUrl = canonicalPath
+  ? `${baseSiteUrl}${canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`}`
+  : `${baseSiteUrl}${Astro.url.pathname}`;
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href={canonicalUrl} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    {ogImage && <meta property="og:image" content={ogImage} />}
+
+    <meta name="twitter:card" content={ogImage ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    {ogImage && <meta name="twitter:image" content={ogImage} />}
+  </head>
+  <body>
+    <a class="skip-link" href="#conteudo-principal">Ir para o conteúdo principal</a>
+    <SiteHeader currentPath={Astro.url.pathname} />
+    <main id="conteudo-principal" tabindex="-1">
+      <slot />
+    </main>
+    <SiteFooter />
+  </body>
+</html>

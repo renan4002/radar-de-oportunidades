@@ -1,0 +1,132 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProductCard from '../components/ProductCard.astro';
+import SystemNotice from '../components/SystemNotice.astro';
+import { SITE_NAME, SITE_TAGLINE } from '../lib/constants.js';
+import { getRuntimeEnv } from '../lib/env.js';
+import { fetchHomeData } from '../lib/catalog.js';
+
+const env = await getRuntimeEnv();
+const data = await fetchHomeData(env);
+---
+
+<BaseLayout description={SITE_TAGLINE}>
+  <section class="hero">
+    <div class="container hero__grid">
+      <div>
+        <p class="eyebrow">Curadoria independente · Hotmart</p>
+        <h1>Produtos digitais selecionados com clareza e transparência.</h1>
+        <p class="lead">
+          O {SITE_NAME} reúne cursos, livros digitais e materiais práticos disponíveis na Hotmart,
+          organizados por categoria e com informações diretas antes do redirecionamento ao checkout oficial.
+        </p>
+        <div class="hero__actions">
+          <a href="/catalogo" class="btn btn--primary">Explorar catálogo</a>
+          <a href="/sobre" class="btn btn--secondary">Como funciona a curadoria</a>
+        </div>
+      </div>
+
+      <aside class="hero__note" aria-label="Compromisso editorial">
+        <p class="hero__note-title">Sem promessas exageradas</p>
+        <p>
+          Não publicamos avaliações inventadas, contadores artificiais de vendas ou descontos fictícios.
+          A disponibilidade é acompanhada manualmente e todo pagamento acontece no ambiente da Hotmart.
+        </p>
+      </aside>
+    </div>
+  </section>
+
+  {data.status !== 'ok' && (
+    <section class="section section--tight">
+      <div class="container">
+        <SystemNotice status={data.status} error={data.error} />
+      </div>
+    </section>
+  )}
+
+  <section class="section" aria-labelledby="heading-destaques">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Seleção editorial</p>
+          <h2 id="heading-destaques">Produtos em destaque</h2>
+        </div>
+        <a href="/catalogo" class="small">Ver catálogo completo →</a>
+      </div>
+
+      {data.featured.length > 0 ? (
+        <div class="product-grid">
+          {data.featured.map((product) => (
+            <ProductCard product={product} />
+          ))}
+        </div>
+      ) : (
+        <div class="empty-state">
+          <p class="muted" style="margin-block-end: 0;">
+            {data.status === 'ok'
+              ? 'Ainda não há produtos marcados como destaque. Em breve novas recomendações serão publicadas.'
+              : 'Os produtos em destaque aparecerão aqui assim que o banco de dados estiver pronto.'}
+          </p>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <section class="section section--alt" aria-labelledby="heading-categorias">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Navegação temática</p>
+          <h2 id="heading-categorias">Categorias</h2>
+        </div>
+      </div>
+
+      {data.categories.length > 0 ? (
+        <div class="category-grid">
+          {data.categories.map((cat) => (
+            <a href={`/categoria/${cat.slug}`} class="category-card">
+              <span class="category-card__title">{cat.name}</span>
+              {cat.description && <p class="category-card__desc">{cat.description}</p>}
+            </a>
+          ))}
+        </div>
+      ) : (
+        <div class="empty-state">
+          <p class="muted" style="margin-block-end: 0;">
+            {data.status === 'ok'
+              ? 'Nenhuma categoria cadastrada até o momento.'
+              : 'As categorias do catálogo serão listadas aqui após a aplicação das migrations SQL.'}
+          </p>
+        </div>
+      )}
+    </div>
+  </section>
+
+  <section class="section" aria-labelledby="heading-recentes">
+    <div class="container">
+      <div class="section-header">
+        <div>
+          <p class="eyebrow">Atualizações</p>
+          <h2 id="heading-recentes">Publicações recentes</h2>
+        </div>
+        <a href="/catalogo?ordenar=recentes" class="small">Ordenar por mais recentes →</a>
+      </div>
+
+      {data.recent.length > 0 ? (
+        <div class="product-grid">
+          {data.recent.map((product) => (
+            <ProductCard product={product} />
+          ))}
+        </div>
+      ) : (
+        <div class="empty-state">
+          <p class="muted" style="margin-block-end: 0;">
+            {data.status === 'ok'
+              ? 'Nenhum produto publicado ainda. Volte em breve para conferir novidades.'
+              : 'Os produtos publicados recentemente aparecerão aqui após a conexão com o schema Supabase.'}
+          </p>
+        </div>
+      )}
+    </div>
+  </section>
+</BaseLayout>

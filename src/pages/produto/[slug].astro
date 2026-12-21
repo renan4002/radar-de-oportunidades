@@ -1,0 +1,192 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import StatusBadge from '../../components/StatusBadge.astro';
+import SystemNotice from '../../components/SystemNotice.astro';
+import { getRuntimeEnv } from '../../lib/env.js';
+import { fetchPublicProductBySlug } from '../../lib/catalog.js';
+import { isValidSlug } from '../../lib/security.js';
+import {
+  formatDate,
+  formatPrice,
+  getValidOriginalPrice,
+  isProductPurchasable,
+  truncateText,
+} from '../../lib/format.js';
+
+const { slug } = Astro.params;
+const env = await getRuntimeEnv();
+
+let result;
+if (!isValidSlug(slug)) {
+  result = { status: 'not_found', product: null, error: null };
+} else {
+  result = await fetchPublicProductBySlug(env, slug);
+}
+
+if (result.status === 'not_found') {
+  Astro.response.status = 404;
+} else if (result.status !== 'ok') {
+  Astro.response.status = 503;
+}
+
+const product = result.product;
+const currentPrice = product ? formatPrice(product.price) : null;
+const validOriginal = product ? getValidOriginalPrice(product.price, product.original_price) : null;
+const originalPrice = validOriginal ? formatPrice(validOriginal) : null;
+const purchasable = product ? isProductPurchasable(product) : false;
+const lastUpdated = product ? formatDate(product.last_checked_at || product.updated_at) : null;
+const descriptionParagraphs = product?.description
+  ? product.description.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
+  : [];
+---
+
+<BaseLayout
+  title={product ? product.name : 'Produto não encontrado'}
+  description={product ? truncateText(product.description, 155) : 'Detalhes do produto.'}
+  ogType={product ? 'article' : 'website'}
+  ogImage={product?.image_url || null}
+>
+  <section class="section section--tight">
+    <div class="container">
+      <nav class="breadcrumb" aria-label="Caminho de navegação">
+        <a href="/">Início</a>
+        <span aria-hidden="true">/</span>
+        <a href="/catalogo">Catálogo</a>
+        {product?.categories?.[0] && (
+          <>
+            <span aria-hidden="true">/</span>
+            <a href={`/categoria/${product.categories[0].slug}`}>{product.categories[0].name}</a>
+          </>
+        )}
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">{product?.name || 'Produto'}</span>
+      </nav>
+
+      {result.status === 'not_found' ? (
+        <div class="empty-state">
+          <h1>Produto não encontrado</h1>
+          <p class="muted">Este item não existe ou não está mais publicado no catálogo.</p>
+          <a href="/catalogo" class="btn btn--primary btn--sm">Explorar catálogo</a>
+        </div>
+      ) : result.status !== 'ok' ? (
+        <SystemNotice status={result.status} error={result.error} />
+      ) : (
+        <article class="product-detail">
+          <div class="product-detail__media">
+            {product.image_url ? (
+              <img
+                src={product.image_url}
+                alt={`Imagem de apresentação de ${product.name}`}
+                width="800"
+                height="600"
+              />
+            ) : (
+              <div class="product-card__placeholder">
+                <span>{product.platform?.name || 'Hotmart'}</span>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <div class="product-card__meta" style="margin-block-end: 0.75rem;">
+              {product.featured && <span class="badge badge--featured">Destaque</span>}
+              <StatusBadge type="availability" value={product.availability_status} />
+              {product.categories.map((cat) => (
+                <a href={`/categoria/${cat.slug}`} class="badge badge--neutral" style="text-decoration: none;">
+                  {cat.name}
+                </a>
+              ))}
+            </div>
+
+            <h1>{product.name}</h1>
+
+            <div class="product-detail__box">
+              <div class="price-block" style="margin-block-end: 1.1rem;">
+                {originalPrice && (
+                  <span class="price-original">
+                    <span class="visually-hidden">Preço anterior: </span>
+                    {originalPrice}
+                  </span>
+                )}
+                <span class="product-detail__price-current">{currentPrice ?? 'Consulte na Hotmart'}</span>
+              </div>
+
+              {purchasable ? (
+                <a
+                  href={`/go/${encodeURIComponent(product.slug)}`}
+                  rel="nofollow sponsored noopener"
+                  class="btn btn--primary"
+                  style="inline-size: 100%;"
+                >
+                  Acessar oferta na Hotmart →
+                </a>
+              ) : (
+                <div>
+                  <button type="button" class="btn" disabled style="inline-size: 100%;">
+                    {product.availability_status === 'unavailable'
+                      ? 'Produto indisponível no momento'
+                      : 'Aguardando verificação de disponibilidade'}
+                  </button>
+                  <p class="small muted" style="margin-block: 0.6rem 0;">
+                    {product.availability_status === 'unavailable'
+                      ? 'A oferta permanece visível para consulta, mas o acesso de compra está temporariamente desabilitado.'
+                      : 'Nossa curadoria ainda está verificando manualmente a disponibilidade deste item.'}
+                  </p>
+                </div>
+              )}
+
+              <p class="affiliate-disclosure">
+                <strong>Aviso de transparência:</strong> este link pode ser um link de afiliado.
+                Ao clicar, você será redirecionado para a página oficial e o checkout ocorre
+                exclusivamente na <strong>{product.platform?.name || 'Hotmart'}</strong>.
+                <a href="/afiliados">Saiba mais</a>.
+              </p>
+
+              <dl class="product-detail__meta-list">
+                <div class="product-detail__meta-row">
+                  <dt>Plataforma</dt>
+                  <dd>{product.platform?.name || 'Hotmart'}</dd>
+                </div>
+                {product.categories.length > 0 && (
+                  <div class="product-detail__meta-row">
+                    <dt>{product.categories.length > 1 ? 'Categorias' : 'Categoria'}</dt>
+                    <dd>{product.categories.map((c) => c.name).join(', ')}</dd>
+                  </div>
+                )}
+                <div class="product-detail__meta-row">
+                  <dt>Disponibilidade</dt>
+                  <dd>
+                    {product.availability_status === 'available'
+                      ? 'Disponível'
+                      : product.availability_status === 'unavailable'
+                        ? 'Indisponível'
+                        : 'Aguardando verificação'}
+                  </dd>
+                </div>
+                {lastUpdated && (
+                  <div class="product-detail__meta-row">
+                    <dt>Última atualização</dt>
+                    <dd>{lastUpdated}</dd>
+                  </div>
+                )}
+              </dl>
+            </div>
+          </div>
+
+          <section style="grid-column: 1 / -1; margin-block-start: 0.5rem;" aria-labelledby="descricao-titulo">
+            <h2 id="descricao-titulo">Sobre este produto</h2>
+            <div class="prose-body">
+              {descriptionParagraphs.length > 0 ? (
+                descriptionParagraphs.map((paragraph) => <p>{paragraph}</p>)
+              ) : (
+                <p class="muted">
+                  Nenhuma descrição adicional foi publicada para este produto até o momento.
+                </p>
+              )}
+            </div>
+          </section>
+        </article>
+      )}
+    </div>
+  </section>
+</BaseLayout>

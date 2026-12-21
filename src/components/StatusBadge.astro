@@ -1,0 +1,11 @@
+---
+import { AVAILABILITY_STATUS_LABELS, PUBLICATION_STATUS_LABELS } from '../lib/constants.js';
+
+const { type = 'availability', value } = Astro.props;
+
+const labels =
+  type === 'publication' ? PUBLICATION_STATUS_LABELS : AVAILABILITY_STATUS_LABELS;
+const label = labels[value] || value;
+---
+
+<span class={`badge badge--${value}`}>{label}</span>

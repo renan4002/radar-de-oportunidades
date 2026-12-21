@@ -1,0 +1,43 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE_NAME } from '../lib/constants.js';
+---
+
+<BaseLayout
+  title="Aviso de Afiliados"
+  description={`Transparência sobre o funcionamento dos links de afiliado no ${SITE_NAME}.`}
+>
+  <section class="section">
+    <div class="container--prose">
+      <p class="eyebrow">Transparência</p>
+      <h1>Aviso sobre links de afiliado</h1>
+
+      <div class="prose-body">
+        <p class="lead">
+          O {SITE_NAME} participa de programas de afiliados de produtos digitais, iniciando pela
+          plataforma Hotmart.
+        </p>
+
+        <h2>O que significa um link de afiliado?</h2>
+        <p>
+          Alguns botões de acesso presentes nas páginas de produtos redirecionam você através de um
+          link identificado como afiliado. Caso você decida adquirir um produto por meio desse link,
+          a plataforma poderá receber uma comissão paga pela própria Hotmart/produtor.
+        </p>
+
+        <h2>Isso altera o preço para você?</h2>
+        <p>
+          Não. O valor exibido no checkout oficial da Hotmart é o mesmo praticado pelo produtor,
+          sem acréscimo decorrente do link de afiliado.
+        </p>
+
+        <h2>Responsabilidade sobre pagamento, suporte e entrega</h2>
+        <p>
+          O {SITE_NAME} não processa pagamentos, não armazena dados financeiros e não entrega os
+          produtos digitais. Toda transação, garantia, reembolso e suporte técnico são gerenciados
+          diretamente pela Hotmart e pelo respectivo produtor.
+        </p>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

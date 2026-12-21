@@ -1,0 +1,195 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ProductCard from '../components/ProductCard.astro';
+import Pagination from '../components/Pagination.astro';
+import SystemNotice from '../components/SystemNotice.astro';
+import { CATALOG_SORT_OPTIONS } from '../lib/constants.js';
+import { getRuntimeEnv } from '../lib/env.js';
+import { parseCatalogParams } from '../lib/validation.js';
+import { fetchPublicCatalog } from '../lib/catalog.js';
+
+const env = await getRuntimeEnv();
+const params = parseCatalogParams(Astro.url.searchParams);
+const result = await fetchPublicCatalog(env, params);
+
+const activeFiltersCount = [
+  params.q,
+  params.category,
+  params.minPrice !== null ? 'min' : '',
+  params.maxPrice !== null ? 'max' : '',
+].filter(Boolean).length;
+
+const invalidRange =
+  params.minPrice !== null && params.maxPrice !== null && params.minPrice > params.maxPrice;
+---
+
+<BaseLayout
+  title="Catálogo"
+  description="Pesquise, filtre por categoria e faixa de preço e explore todos os produtos digitais publicados no Radar de Oportunidades."
+>
+  <section class="section section--tight">
+    <div class="container">
+      <p class="eyebrow">Descoberta</p>
+      <h1>Catálogo completo</h1>
+      <p class="lead">
+        Filtre por categoria, defina sua faixa de preço e pesquise por nome ou descrição.
+      </p>
+
+      <search aria-label="Filtros do catálogo">
+        <form id="catalog-filter-form" class="filter-panel" action="/catalogo" method="GET">
+          <div class="filter-grid">
+            <div class="field">
+              <label for="filter-q">Pesquisar</label>
+              <input
+                type="search"
+                id="filter-q"
+                name="q"
+                value={params.q}
+                placeholder="Nome ou assunto do produto"
+                maxlength="120"
+              />
+            </div>
+
+            <div class="field">
+              <label for="filter-categoria">Categoria</label>
+              <select id="filter-categoria" name="categoria">
+                <option value="">Todas as categorias</option>
+                {result.categories.map((cat) => (
+                  <option value={cat.slug} selected={params.category === cat.slug}>
+                    {cat.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="filter-min">Preço mín. (R$)</label>
+              <input
+                type="number"
+                id="filter-min"
+                name="min"
+                min="0"
+                step="0.01"
+                inputmode="decimal"
+                value={params.minPrice ?? ''}
+                placeholder="0"
+              />
+            </div>
+
+            <div class="field">
+              <label for="filter-max">Preço máx. (R$)</label>
+              <input
+                type="number"
+                id="filter-max"
+                name="max"
+                min="0"
+                step="0.01"
+                inputmode="decimal"
+                value={params.maxPrice ?? ''}
+                placeholder="Sem limite"
+              />
+            </div>
+
+            <div class="field">
+              <label for="filter-ordenar">Ordenar por</label>
+              <select id="filter-ordenar" name="ordenar">
+                {CATALOG_SORT_OPTIONS.map((opt) => (
+                  <option value={opt.value} selected={params.sort === opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div class="filter-actions">
+            <button type="submit" id="filter-submit" class="btn btn--primary btn--sm">
+              Aplicar filtros
+            </button>
+            {activeFiltersCount > 0 && (
+              <a href="/catalogo" class="btn btn--secondary btn--sm">
+                Limpar filtros
+              </a>
+            )}
+            <span id="catalog-loading" class="loading-indicator" hidden aria-live="polite">
+              Atualizando resultados…
+            </span>
+          </div>
+        </form>
+      </search>
+
+      {invalidRange && (
+        <div class="notice notice--warning" role="alert" style="margin-block-end: 1.5rem;">
+          <p class="small">
+            O preço mínimo informado é maior que o preço máximo. Ajuste os valores para visualizar resultados.
+          </p>
+        </div>
+      )}
+
+      {result.status !== 'ok' && (
+        <div style="margin-block-end: 1.5rem;">
+          <SystemNotice status={result.status} error={result.error} />
+        </div>
+      )}
+
+      {result.status === 'ok' && (
+        <>
+          <p class="small muted" aria-live="polite" style="margin-block-end: 1.25rem;">
+            {result.total === 0
+              ? 'Nenhum produto encontrado.'
+              : result.total === 1
+                ? '1 produto encontrado.'
+                : `${result.total} produtos encontrados.`}
+          </p>
+
+          {result.items.length > 0 ? (
+            <>
+              <div class="product-grid">
+                {result.items.map((product) => (
+                  <ProductCard product={product} />
+                ))}
+              </div>
+
+              <Pagination
+                page={result.page}
+                totalPages={result.totalPages}
+                baseUrl="/catalogo"
+                searchParams={Astro.url.searchParams}
+              />
+            </>
+          ) : (
+            <div class="empty-state">
+              <h2 style="font-size: 1.25rem;">Nenhum resultado para esta busca</h2>
+              <p class="muted small">
+                {activeFiltersCount > 0
+                  ? 'Tente remover alguns filtros ou utilizar termos mais amplos.'
+                  : 'Ainda não há produtos publicados no catálogo.'}
+              </p>
+              {activeFiltersCount > 0 && (
+                <a href="/catalogo" class="btn btn--secondary btn--sm">
+                  Ver todos os produtos
+                </a>
+              )}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  </section>
+
+  <script>
+    const form = document.getElementById('catalog-filter-form');
+    const submitBtn = document.getElementById('filter-submit');
+    const loading = document.getElementById('catalog-loading');
+
+    if (form instanceof HTMLFormElement) {
+      form.addEventListener('submit', () => {
+        if (submitBtn instanceof HTMLButtonElement) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Buscando…';
+        }
+        if (loading) loading.hidden = false;
+      });
+    }
+  </script>
+</BaseLayout>

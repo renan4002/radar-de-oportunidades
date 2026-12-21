@@ -1,0 +1,160 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import StatusBadge from '../../components/StatusBadge.astro';
+import { getAdminContext } from '../../lib/auth.js';
+import { fetchAdminDashboard } from '../../lib/admin.js';
+import { formatDateTime } from '../../lib/format.js';
+
+const adminCtx = await getAdminContext(Astro.request, Astro.cookies);
+if (!adminCtx.user) {
+  return Astro.redirect('/admin/login?next=/admin');
+}
+if (!adminCtx.isAdmin) {
+  if (!adminCtx.schemaReady) {
+    Astro.response.status = 503;
+  } else {
+    return Astro.redirect('/admin/login?erro=sem_permissao');
+  }
+}
+
+const dashboard = adminCtx.isAdmin ? await fetchAdminDashboard(adminCtx.supabase) : null;
+const topProducts = dashboard?.clickStats?.top_products || [];
+const topSources = dashboard?.clickStats?.top_sources || [];
+---
+
+<AdminLayout title="Dashboard" userEmail={adminCtx.user?.email} role={adminCtx.role}>
+  <div class="section-header">
+    <div>
+      <p class="eyebrow">Painel de controle</p>
+      <h1>Resumo do catálogo</h1>
+    </div>
+    <div style="display: flex; gap: 0.6rem; flex-wrap: wrap;">
+      <a href="/admin/produtos/novo" class="btn btn--primary btn--sm">+ Novo produto</a>
+      <a href="/admin/categorias" class="btn btn--secondary btn--sm">Gerenciar categorias</a>
+    </div>
+  </div>
+
+  {!adminCtx.schemaReady ? (
+    <div class="notice notice--warning" role="alert">
+      <p class="notice__title">Banco de dados aguardando migrations</p>
+      <p class="small">
+        Aplique os arquivos em <code>supabase/migrations/</code> (0001, 0002 e 0003) e adicione seu usuário na tabela <code>admin_users</code>.
+      </p>
+    </div>
+  ) : !dashboard?.ok ? (
+    <div class="notice notice--error" role="alert">
+      <p class="small">{dashboard?.error || 'Erro ao carregar estatísticas.'}</p>
+    </div>
+  ) : (
+    <>
+      <section class="kpi-grid" aria-label="Indicadores principais">
+        <div class="kpi-card">
+          <div class="kpi-card__label">Total de cliques</div>
+          <div class="kpi-card__value">{dashboard.clickStats.total_clicks ?? 0}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">Cliques (7 dias)</div>
+          <div class="kpi-card__value">{dashboard.clickStats.clicks_last_7d ?? 0}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">Cliques (30 dias)</div>
+          <div class="kpi-card__value">{dashboard.clickStats.clicks_last_30d ?? 0}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">Publicados</div>
+          <div class="kpi-card__value">{dashboard.counts.published}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">Rascunhos</div>
+          <div class="kpi-card__value">{dashboard.counts.draft}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">Indisponíveis</div>
+          <div class="kpi-card__value">{dashboard.counts.unavailable}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">Aguard. verificação</div>
+          <div class="kpi-card__value">{dashboard.counts.pending_verification}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-card__label">Categorias</div>
+          <div class="kpi-card__value">{dashboard.counts.categories}</div>
+        </div>
+      </section>
+
+      {dashboard.statsWarning && (
+        <div class="notice notice--warning" role="status" style="margin-block-end: 1.5rem;">
+          <p class="small">Aviso nas métricas de cliques: {dashboard.statsWarning}</p>
+        </div>
+      )}
+
+      <div class="form-grid-2">
+        <section>
+          <h2 style="font-size: 1.35rem;">Produtos com mais cliques</h2>
+          {topProducts.length > 0 ? (
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Produtos com mais cliques">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Produto</th>
+                    <th>Status</th>
+                    <th>Cliques</th>
+                    <th>Último clique</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topProducts.map((item) => (
+                    <tr>
+                      <td>
+                        <a href={`/admin/produtos/${item.id}`}>{item.name}</a>
+                      </td>
+                      <td>
+                        <StatusBadge type="publication" value={item.publication_status} />
+                      </td>
+                      <td><strong>{item.click_count}</strong></td>
+                      <td class="small muted">{formatDateTime(item.last_click_at)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div class="empty-state">
+              <p class="small muted" style="margin: 0;">Nenhum dado de cliques registrado ainda.</p>
+            </div>
+          )}
+        </section>
+
+        <section>
+          <h2 style="font-size: 1.35rem;">Origens (utm_source)</h2>
+          {topSources.length > 0 ? (
+            <div class="table-wrapper" tabindex="0" role="region" aria-label="Origens de cliques">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Origem</th>
+                    <th>Cliques</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topSources.map((row) => (
+                    <tr>
+                      <td>{row.source}</td>
+                      <td><strong>{row.click_count}</strong></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div class="empty-state">
+              <p class="small muted" style="margin: 0;">
+                As origens de campanha aparecerão aqui conforme os cliques forem registrados em <code>/go/[slug]</code>.
+              </p>
+            </div>
+          )}
+        </section>
+      </div>
+    </>
+  )}
+</AdminLayout>

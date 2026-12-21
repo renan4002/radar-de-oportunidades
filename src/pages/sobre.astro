@@ -1,0 +1,44 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE_NAME } from '../lib/constants.js';
+---
+
+<BaseLayout
+  title="Sobre"
+  description={`Conheça a proposta editorial e os princípios de curadoria do ${SITE_NAME}.`}
+>
+  <section class="section">
+    <div class="container--prose">
+      <p class="eyebrow">Institucional</p>
+      <h1>Sobre o {SITE_NAME}</h1>
+
+      <div class="prose-body">
+        <p class="lead">
+          O {SITE_NAME} é uma publicação editorial independente criada para organizar e apresentar
+          produtos digitais disponíveis na Hotmart de forma clara, objetiva e transparente.
+        </p>
+
+        <h2>Como funciona nossa curadoria</h2>
+        <p>
+          Cada item publicado passa por cadastro manual com informações essenciais: categoria,
+          descrição direta, preço informado no momento da verificação e status de disponibilidade.
+        </p>
+
+        <h2>O que não fazemos</h2>
+        <ul>
+          <li>Não inventamos avaliações, depoimentos ou notas de usuários.</li>
+          <li>Não exibimos contadores artificiais de vendas ou selos falsos de urgência.</li>
+          <li>Não apresentamos descontos fictícios com preços anteriores sem referência válida.</li>
+          <li>Não realizamos cobranças: todo checkout acontece exclusivamente na Hotmart.</li>
+        </ul>
+
+        <h2>Disponibilidade e preços</h2>
+        <p>
+          Preços, condições comerciais e disponibilidade são definidos pelos produtores e pela Hotmart,
+          podendo sofrer alterações sem aviso prévio. Quando identificamos uma oferta fora do ar,
+          mantemos o registro visível com status de indisponível até nova verificação manual.
+        </p>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

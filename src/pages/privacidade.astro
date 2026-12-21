@@ -1,0 +1,57 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE_NAME } from '../lib/constants.js';
+---
+
+<BaseLayout
+  title="Política de Privacidade"
+  description={`Informações sobre tratamento mínimo de dados e privacidade no ${SITE_NAME}.`}
+>
+  <section class="section">
+    <div class="container--prose">
+      <p class="eyebrow">Privacidade</p>
+      <h1>Política de Privacidade</h1>
+
+      <div class="prose-body">
+        <p class="lead">
+          Adotamos o princípio de minimização de dados: coletamos apenas o mínimo estritamente
+          necessário para o funcionamento e a medição agregada da plataforma.
+        </p>
+
+        <h2>Dados de navegação pública</h2>
+        <p>
+          Visitantes podem pesquisar e consultar todo o catálogo público sem criar conta,
+          informar e-mail ou fornecer dados pessoais.
+        </p>
+
+        <h2>Registro de cliques em links de oferta</h2>
+        <p>
+          Quando você clica em um link de produto (rota <code>/go/[slug]</code>), registramos apenas
+          um evento estatístico anônimo contendo:
+        </p>
+        <ul>
+          <li>O identificador do produto acessado;</li>
+          <li>Data e hora do clique;</li>
+          <li>Parâmetros de campanha opcionais (<code>utm_source</code>, <code>utm_medium</code> e <code>utm_campaign</code>), quando presentes na URL.</li>
+        </ul>
+        <p>
+          Não armazenamos endereço IP, CPF, nome, e-mail ou histórico pessoal de visitantes em nossa
+          tabela de cliques.
+        </p>
+
+        <h2>Cookies</h2>
+        <p>
+          Cookies de sessão são utilizados exclusivamente para autenticação privada no painel
+          administrativo. A navegação pública não depende de cookies de rastreamento publicitário.
+        </p>
+
+        <h2>Sites externos</h2>
+        <p>
+          Ao acessar uma oferta, você é redirecionado para a Hotmart ou página oficial do produtor.
+          O tratamento de dados a partir desse ponto segue as políticas de privacidade da plataforma
+          de destino.
+        </p>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

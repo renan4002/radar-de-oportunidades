@@ -1,0 +1,34 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import ProductForm from '../../../components/ProductForm.astro';
+import { getAdminContext } from '../../../lib/auth.js';
+import { fetchAdminCategories } from '../../../lib/admin.js';
+
+const adminCtx = await getAdminContext(Astro.request, Astro.cookies);
+if (!adminCtx.user) {
+  return Astro.redirect('/admin/login?next=/admin/produtos/novo');
+}
+if (!adminCtx.isAdmin) {
+  return Astro.redirect('/admin/login?erro=sem_permissao');
+}
+
+const catsRes = await fetchAdminCategories(adminCtx.supabase);
+---
+
+<AdminLayout title="Novo produto" userEmail={adminCtx.user.email} role={adminCtx.role}>
+  <nav class="breadcrumb" aria-label="Caminho">
+    <a href="/admin">Painel</a>
+    <span aria-hidden="true">/</span>
+    <a href="/admin/produtos">Produtos</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Novo</span>
+  </nav>
+
+  <h1>Cadastrar novo produto</h1>
+  <p class="muted small" style="margin-block-end: 1.5rem;">
+    Todos os produtos começam vinculados à plataforma Hotmart. Somente itens marcados como
+    <strong>Publicado</strong> aparecem no catálogo público.
+  </p>
+
+  <ProductForm mode="create" categories={catsRes.categories || []} />
+</AdminLayout>

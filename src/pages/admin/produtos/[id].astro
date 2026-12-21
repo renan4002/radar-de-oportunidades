@@ -1,0 +1,89 @@
+---
+import { z } from 'zod';
+import AdminLayout from '../../../layouts/AdminLayout.astro';
+import ProductForm from '../../../components/ProductForm.astro';
+import { getAdminContext } from '../../../lib/auth.js';
+import { fetchAdminCategories, fetchAdminProductById } from '../../../lib/admin.js';
+import { formatDateTime } from '../../../lib/format.js';
+
+const adminCtx = await getAdminContext(Astro.request, Astro.cookies);
+if (!adminCtx.user) {
+  return Astro.redirect(`/admin/login?next=${encodeURIComponent(Astro.url.pathname)}`);
+}
+if (!adminCtx.isAdmin) {
+  return Astro.redirect('/admin/login?erro=sem_permissao');
+}
+
+const idCheck = z.string().uuid().safeParse(Astro.params.id);
+if (!idCheck.success) {
+  Astro.response.status = 404;
+}
+
+const [productRes, catsRes] = idCheck.success
+  ? await Promise.all([
+      fetchAdminProductById(adminCtx.supabase, idCheck.data),
+      fetchAdminCategories(adminCtx.supabase),
+    ])
+  : [{ ok: false, notFound: true, product: null }, { categories: [] }];
+
+if (!productRes.ok && productRes.notFound) {
+  Astro.response.status = 404;
+}
+
+const createdNow = Astro.url.searchParams.get('criado') === '1';
+---
+
+<AdminLayout
+  title={productRes.product ? `Editar: ${productRes.product.name}` : 'Produto não encontrado'}
+  userEmail={adminCtx.user.email}
+  role={adminCtx.role}
+>
+  <nav class="breadcrumb" aria-label="Caminho">
+    <a href="/admin">Painel</a>
+    <span aria-hidden="true">/</span>
+    <a href="/admin/produtos">Produtos</a>
+    <span aria-hidden="true">/</span>
+    <span aria-current="page">Editar</span>
+  </nav>
+
+  {createdNow && (
+    <div class="notice notice--success" role="status" style="margin-block-end: 1.25rem;">
+      <p class="small">Produto cadastrado com sucesso.</p>
+    </div>
+  )}
+
+  {!productRes.ok || !productRes.product ? (
+    <div class="empty-state">
+      <h1>Produto não encontrado</h1>
+      <p class="muted">O identificador informado não corresponde a um produto existente.</p>
+      <a href="/admin/produtos" class="btn btn--primary btn--sm">Voltar para produtos</a>
+    </div>
+  ) : (
+    <>
+      <div class="section-header">
+        <div>
+          <h1>{productRes.product.name}</h1>
+          <p class="small muted" style="margin: 0;">
+            Última verificação manual: {formatDateTime(productRes.product.last_checked_at)}
+          </p>
+        </div>
+        {productRes.product.publication_status === 'published' && (
+          <a
+            href={`/produto/${productRes.product.slug}`}
+            target="_blank"
+            rel="noopener"
+            class="btn btn--secondary btn--sm"
+          >
+            Ver página pública →
+          </a>
+        )}
+      </div>
+
+      <ProductForm
+        mode="edit"
+        product={productRes.product}
+        categories={catsRes.categories || []}
+      />
+    </>
+  )}
+</AdminLayout>
