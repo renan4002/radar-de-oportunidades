@@ -1,25 +1,31 @@
 ---
 const { status, error } = Astro.props;
 
+const isBootstrap = status === 'bootstrap';
 const isSchemaMissing = status === 'schema_missing';
 const isUnconfigured = status === 'unconfigured';
 ---
 
-{(isSchemaMissing || isUnconfigured || status === 'error') && (
+{(isBootstrap || isSchemaMissing || isUnconfigured || status === 'error') && (
   <div class="notice notice--warning" role="status">
     <p class="notice__title">
-      {isUnconfigured
-        ? 'Conexão com o banco de dados não configurada'
-        : isSchemaMissing
-          ? 'Banco de dados conectado, mas aguardando migrations SQL'
-          : 'Não foi possível carregar os dados no momento'}
+      {isBootstrap
+        ? 'Primeiro cadastro em exibição provisória (antes das migrations)'
+        : isUnconfigured
+          ? 'Conexão com o banco de dados não configurada'
+          : isSchemaMissing
+            ? 'Banco de dados conectado, mas aguardando migrations SQL'
+            : 'Não foi possível carregar os dados no momento'}
     </p>
     <p class="small">
-      {isUnconfigured
-        ? 'Defina PUBLIC_SUPABASE_URL e PUBLIC_SUPABASE_PUBLISHABLE_KEY no arquivo .env para conectar o catálogo real ao Supabase.'
-        : isSchemaMissing
-          ? 'O projeto Supabase respondeu corretamente, mas as tabelas ainda não existem. Aplique os arquivos em supabase/migrations/ (0001, 0002 e 0003) no SQL Editor do Supabase.'
-          : error || 'Ocorreu uma falha temporária ao consultar o Supabase. Tente novamente em instantes.'}
+      {isBootstrap
+        ? error ||
+          'O primeiro produto real de afiliado está sendo exibido a partir do bootstrap local. Aplique as migrations 0001 a 0004 no SQL Editor do Supabase para armazená-lo e administrá-lo no banco.'
+        : isUnconfigured
+          ? 'Defina PUBLIC_SUPABASE_URL e PUBLIC_SUPABASE_PUBLISHABLE_KEY no arquivo .env para conectar o catálogo real ao Supabase.'
+          : isSchemaMissing
+            ? 'O projeto Supabase respondeu corretamente, mas as tabelas ainda não existem. Aplique os arquivos em supabase/migrations/ (0001, 0002, 0003 e 0004) no SQL Editor do Supabase.'
+            : error || 'Ocorreu uma falha temporária ao consultar o Supabase. Tente novamente em instantes.'}
     </p>
   </div>
 )}

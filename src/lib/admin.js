@@ -15,6 +15,7 @@ const ADMIN_PRODUCT_SELECT = `
   publication_status,
   availability_status,
   featured,
+  is_provisional,
   last_checked_at,
   created_at,
   updated_at,
@@ -158,6 +159,7 @@ export async function createAdminProduct(supabase, payload) {
     publication_status: payload.publication_status,
     availability_status: payload.availability_status,
     featured: payload.featured,
+    is_provisional: payload.is_provisional ?? false,
     last_checked_at: payload.last_checked_at ?? null,
   };
 
@@ -213,6 +215,7 @@ export async function updateAdminProduct(supabase, id, payload, { syncCategories
     'publication_status',
     'availability_status',
     'featured',
+    'is_provisional',
     'last_checked_at',
   ];
 

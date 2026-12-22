@@ -25,7 +25,7 @@ if (!isValidSlug(slug)) {
 
 if (result.status === 'not_found') {
   Astro.response.status = 404;
-} else if (result.status !== 'ok') {
+} else if (result.status !== 'ok' && result.status !== 'bootstrap') {
   Astro.response.status = 503;
 }
 
@@ -36,7 +36,10 @@ const originalPrice = validOriginal ? formatPrice(validOriginal) : null;
 const purchasable = product ? isProductPurchasable(product) : false;
 const lastUpdated = product ? formatDate(product.last_checked_at || product.updated_at) : null;
 const descriptionParagraphs = product?.description
-  ? product.description.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
+  ? product.description
+      .split(/\n{2,}/)
+      .map((p) => p.trim().replace(/^\[PROVISÓRIO — PREENCHER\]\s*/i, ''))
+      .filter(Boolean)
   : [];
 ---
 
@@ -68,7 +71,7 @@ const descriptionParagraphs = product?.description
           <p class="muted">Este item não existe ou não está mais publicado no catálogo.</p>
           <a href="/catalogo" class="btn btn--primary btn--sm">Explorar catálogo</a>
         </div>
-      ) : result.status !== 'ok' ? (
+      ) : result.status !== 'ok' && result.status !== 'bootstrap' ? (
         <SystemNotice status={result.status} error={result.error} />
       ) : (
         <article class="product-detail">
@@ -90,6 +93,7 @@ const descriptionParagraphs = product?.description
           <div>
             <div class="product-card__meta" style="margin-block-end: 0.75rem;">
               {product.featured && <span class="badge badge--featured">Destaque</span>}
+              {product.is_provisional && <span class="badge badge--provisional">Dados provisórios</span>}
               <StatusBadge type="availability" value={product.availability_status} />
               {product.categories.map((cat) => (
                 <a href={`/categoria/${cat.slug}`} class="badge badge--neutral" style="text-decoration: none;">
@@ -175,6 +179,16 @@ const descriptionParagraphs = product?.description
 
           <section style="grid-column: 1 / -1; margin-block-start: 0.5rem;" aria-labelledby="descricao-titulo">
             <h2 id="descricao-titulo">Sobre este produto</h2>
+            {product.is_provisional && (
+              <div class="notice notice--warning" role="status" style="margin-block-end: 1.25rem;">
+                <p class="notice__title">Cadastro provisório — aguardando confirmação</p>
+                <p class="small">
+                  Nome, descrição, imagem e preço ainda não foram confirmados pelo proprietário.
+                  O valor exibido foi observado na página de destino e pode ser ajustado no painel
+                  administrativo antes da divulgação pública.
+                </p>
+              </div>
+            )}
             <div class="prose-body">
               {descriptionParagraphs.length > 0 ? (
                 descriptionParagraphs.map((paragraph) => <p>{paragraph}</p>)

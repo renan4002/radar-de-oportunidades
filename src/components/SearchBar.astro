@@ -1,0 +1,257 @@
+---
+---
+
+<div class="site-search" data-site-search>
+  <form class="site-search__form" action="/catalogo" method="GET" role="search">
+    <label class="visually-hidden" for="site-search-input">Pesquisar produtos</label>
+    <svg
+      class="site-search__icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="11" cy="11" r="7"></circle>
+      <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+    </svg>
+    <input
+      id="site-search-input"
+      class="site-search__input"
+      type="search"
+      name="q"
+      maxlength="120"
+      autocomplete="off"
+      autocorrect="off"
+      spellcheck="false"
+      placeholder="Pesquisar (ex.: 20 ideias, renda extra)"
+      role="combobox"
+      aria-expanded="false"
+      aria-controls="site-search-results"
+      aria-autocomplete="list"
+      aria-haspopup="listbox"
+    />
+    <button type="submit" class="site-search__button">Buscar</button>
+  </form>
+  <div
+    id="site-search-results"
+    class="site-search__results"
+    role="listbox"
+    aria-label="Sugestões de produtos"
+    hidden
+  ></div>
+</div>
+
+<script>
+  import { formatPrice } from '../lib/format.js';
+
+  const MIN_QUERY_LENGTH = 2;
+  const DEBOUNCE_MS = 180;
+
+  function setupSearchBar(root) {
+    const form = root.querySelector('.site-search__form');
+    const input = root.querySelector('.site-search__input');
+    const results = root.querySelector('.site-search__results');
+
+    if (!(form instanceof HTMLFormElement) || !(input instanceof HTMLInputElement) || !results) {
+      return;
+    }
+
+    let timer = null;
+    let controller = null;
+    let activeIndex = -1;
+
+    function closeResults() {
+      results.hidden = true;
+      results.replaceChildren();
+      input.setAttribute('aria-expanded', 'false');
+      input.removeAttribute('aria-activedescendant');
+      activeIndex = -1;
+    }
+
+    function setActive(index) {
+      const options = Array.from(results.querySelectorAll('.site-search__item'));
+      if (options.length === 0) return;
+      activeIndex = (index + options.length) % options.length;
+
+      options.forEach((option, i) => {
+        option.classList.toggle('is-active', i === activeIndex);
+        option.setAttribute('aria-selected', String(i === activeIndex));
+      });
+
+      const active = options[activeIndex];
+      input.setAttribute('aria-activedescendant', active.id);
+      active.scrollIntoView({ block: 'nearest' });
+    }
+
+    function createSuggestion(item, index) {
+      const link = document.createElement('a');
+      link.className = 'site-search__item';
+      link.setAttribute('role', 'option');
+      link.setAttribute('aria-selected', 'false');
+      link.id = `site-search-option-${index}`;
+      link.href = `/produto/${encodeURIComponent(String(item.slug || ''))}`;
+
+      const thumb = document.createElement('span');
+      thumb.className = 'site-search__thumb';
+      if (typeof item.image_url === 'string' && item.image_url.startsWith('https://')) {
+        const img = document.createElement('img');
+        img.src = item.image_url;
+        img.alt = '';
+        img.loading = 'lazy';
+        thumb.appendChild(img);
+      } else {
+        thumb.classList.add('site-search__thumb--empty');
+        thumb.textContent = String(item.platform || 'H').slice(0, 1).toUpperCase();
+      }
+
+      const body = document.createElement('span');
+      body.className = 'site-search__item-body';
+
+      const name = document.createElement('span');
+      name.className = 'site-search__item-name';
+      name.textContent = String(item.name || '');
+      body.appendChild(name);
+
+      const meta = document.createElement('span');
+      meta.className = 'site-search__item-meta';
+
+      const price = formatPrice(item.price);
+      if (price) {
+        const priceEl = document.createElement('strong');
+        priceEl.textContent = price;
+        meta.appendChild(priceEl);
+      }
+
+      if (item.is_provisional) {
+        const badge = document.createElement('span');
+        badge.className = 'badge badge--provisional';
+        badge.textContent = 'Dados provisórios';
+        meta.appendChild(badge);
+      }
+
+      if (item.availability_status && item.availability_status !== 'available') {
+        const status = document.createElement('span');
+        status.className = 'site-search__item-status';
+        status.textContent = 'Indisponível no momento';
+        meta.appendChild(status);
+      }
+
+      body.appendChild(meta);
+      link.append(thumb, body);
+      return link;
+    }
+
+    function renderResults(rawQuery, items) {
+      results.replaceChildren();
+      activeIndex = -1;
+
+      const catalogHref = `/catalogo?q=${encodeURIComponent(rawQuery)}`;
+
+      if (items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'site-search__empty';
+
+        const text = document.createElement('p');
+        text.textContent = `Nenhum produto encontrado para “${rawQuery}”.`;
+
+        const link = document.createElement('a');
+        link.className = 'small';
+        link.href = catalogHref;
+        link.textContent = 'Ver catálogo completo →';
+
+        empty.append(text, link);
+        results.appendChild(empty);
+      } else {
+        items.forEach((item, index) => {
+          results.appendChild(createSuggestion(item, index));
+        });
+
+        const footer = document.createElement('a');
+        footer.className = 'site-search__all';
+        footer.href = catalogHref;
+        footer.textContent = 'Ver todos os resultados no catálogo →';
+        results.appendChild(footer);
+      }
+
+      results.hidden = false;
+      input.setAttribute('aria-expanded', 'true');
+    }
+
+    async function runSearch(rawQuery) {
+      if (controller) controller.abort();
+      controller = new AbortController();
+
+      try {
+        const response = await fetch(`/api/search?q=${encodeURIComponent(rawQuery)}`, {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
+        });
+        if (!response.ok) throw new Error('Falha na busca');
+        const data = await response.json();
+        renderResults(rawQuery, Array.isArray(data.items) ? data.items : []);
+      } catch (error) {
+        if (error?.name !== 'AbortError') closeResults();
+      }
+    }
+
+    input.addEventListener('input', () => {
+      const rawQuery = input.value.trim();
+      if (timer) clearTimeout(timer);
+      if (controller) controller.abort();
+
+      if (rawQuery.length < MIN_QUERY_LENGTH) {
+        closeResults();
+        return;
+      }
+
+      timer = setTimeout(() => {
+        runSearch(rawQuery);
+      }, DEBOUNCE_MS);
+    });
+
+    input.addEventListener('keydown', (event) => {
+      const options = results.querySelectorAll('.site-search__item');
+
+      if (event.key === 'Escape') {
+        closeResults();
+        return;
+      }
+
+      if (event.key === 'ArrowDown' && options.length > 0) {
+        event.preventDefault();
+        setActive(activeIndex + 1);
+        return;
+      }
+
+      if (event.key === 'ArrowUp' && options.length > 0) {
+        event.preventDefault();
+        setActive(activeIndex - 1);
+        return;
+      }
+
+      if (event.key === 'Enter' && !results.hidden && activeIndex >= 0) {
+        const active = options[activeIndex];
+        if (active instanceof HTMLAnchorElement) {
+          event.preventDefault();
+          window.location.assign(active.href);
+        }
+      }
+    });
+
+    document.addEventListener('pointerdown', (event) => {
+      if (!root.contains(event.target)) closeResults();
+    });
+
+    results.addEventListener('click', (event) => {
+      const link = event.target instanceof Element ? event.target.closest('a') : null;
+      if (link) closeResults();
+    });
+
+    form.addEventListener('submit', closeResults);
+  }
+
+  document.querySelectorAll('[data-site-search]').forEach((root) => setupSearchBar(root));
+</script>

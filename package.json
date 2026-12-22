@@ -22,6 +22,7 @@
   },
   "devDependencies": {
     "cf": "^1.2.0",
+    "supabase": "^3.7.0",
     "vitest": "^5.1.2",
     "wrangler": "^4.176.2"
   },

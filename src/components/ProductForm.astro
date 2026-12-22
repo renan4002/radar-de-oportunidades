@@ -198,6 +198,16 @@ const selectedCategoryIds = new Set((product?.categories || []).map((c) => c.id)
       />
       <label for="prod-mark-checked">Atualizar data de verificação manual agora</label>
     </div>
+
+    <div class="checkbox-row">
+      <input
+        type="checkbox"
+        id="prod-is-provisional"
+        name="is_provisional"
+        checked={Boolean(product?.is_provisional)}
+      />
+      <label for="prod-is-provisional">Dados provisórios (aguardando confirmação)</label>
+    </div>
   </div>
 
   <fieldset class="field-group" style="margin-block-start: 1.25rem;">
@@ -387,6 +397,7 @@ const selectedCategoryIds = new Set((product?.categories || []).map((c) => c.id)
         publication_status: String(fd.get('publication_status') ?? 'draft'),
         availability_status: String(fd.get('availability_status') ?? 'pending_verification'),
         featured: form.querySelector('#prod-featured')?.checked ?? false,
+        is_provisional: form.querySelector('#prod-is-provisional')?.checked ?? false,
         mark_checked: form.querySelector('#prod-mark-checked')?.checked ?? false,
         category_ids: fd.getAll('category_ids').map(String),
       };

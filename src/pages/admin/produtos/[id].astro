@@ -52,6 +52,17 @@ const createdNow = Astro.url.searchParams.get('criado') === '1';
     </div>
   )}
 
+  {productRes.product?.is_provisional && (
+    <div class="notice notice--warning" role="status" style="margin-block-end: 1.25rem;">
+      <p class="notice__title">Cadastro provisório — finalize antes de divulgar</p>
+      <p class="small">
+        Confira nome, descrição editorial, imagem e preço. Quando todos os dados estiverem
+        corretos, desmarque a opção <strong>"Dados provisórios (aguardando confirmação)"</strong>
+        e salve as alterações.
+      </p>
+    </div>
+  )}
+
   {!productRes.ok || !productRes.product ? (
     <div class="empty-state">
       <h1>Produto não encontrado</h1>

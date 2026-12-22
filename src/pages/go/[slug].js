@@ -1,4 +1,4 @@
-import { getRuntimeEnv, isSupabaseConfigured } from '../../lib/env.js';
+import { getRuntimeEnv } from '../../lib/env.js';
 import {
   createPublicSupabaseClient,
   createServiceSupabaseClient,
@@ -6,6 +6,7 @@ import {
 } from '../../lib/supabase.js';
 import { parseAllowedAffiliateHosts } from '../../lib/security.js';
 import { resolveAffiliateRedirect } from '../../lib/redirect.js';
+import { getFirstAffiliateProduct } from '../../lib/firstAffiliateProduct.js';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -93,14 +94,7 @@ function renderErrorPage(result) {
 
 export async function GET({ params, url }) {
   const env = await getRuntimeEnv();
-
-  if (!isSupabaseConfigured(env)) {
-    return renderErrorPage({
-      status: 503,
-      title: 'Banco de dados não configurado',
-      message: 'A conexão com o Supabase ainda não está configurada neste ambiente.',
-    });
-  }
+  const bootstrap = getFirstAffiliateProduct();
 
   const readClient = createServiceSupabaseClient(env) || createPublicSupabaseClient(env);
   const serviceClient = createServiceSupabaseClient(env);
@@ -111,6 +105,13 @@ export async function GET({ params, url }) {
     searchParams: url.searchParams,
     allowedAffiliateHosts: allowedHosts,
     findProductBySlug: async (slug) => {
+      if (!readClient) {
+        return {
+          product: slug === bootstrap.slug ? bootstrap : null,
+          bootstrap: true,
+        };
+      }
+
       const { data, error } = await readClient
         .from('products')
         .select('id, name, slug, affiliate_url, publication_status, availability_status')
@@ -118,6 +119,9 @@ export async function GET({ params, url }) {
         .maybeSingle();
 
       if (error) {
+        if (isSchemaMissingError(error) && slug === bootstrap.slug) {
+          return { product: bootstrap, bootstrap: true };
+        }
         return {
           error: isSchemaMissingError(error)
             ? 'As migrations SQL do banco ainda não foram aplicadas.'
@@ -128,6 +132,10 @@ export async function GET({ params, url }) {
       return { product: data };
     },
     recordClick: async ({ productId, utm }) => {
+      // Antes das migrations não há tabela click_events; o clique não é registrado,
+      // mas o redirecionamento para o link oficial continua funcionando.
+      if (!readClient) return false;
+
       // Prefere chave secreta server-only se configurada; caso contrário usa
       // a RPC segura `record_product_click` (SECURITY DEFINER com validação de status).
       if (serviceClient) {

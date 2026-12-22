@@ -132,7 +132,7 @@ const invalidRange =
         </div>
       )}
 
-      {result.status === 'ok' && (
+      {(result.status === 'ok' || result.status === 'bootstrap') && (
         <>
           <p class="small muted" aria-live="polite" style="margin-block-end: 1.25rem;">
             {result.total === 0

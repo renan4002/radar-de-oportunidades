@@ -1,5 +1,6 @@
 ---
 import { SITE_NAME } from '../lib/constants.js';
+import SearchBar from './SearchBar.astro';
 
 const { currentPath = '/' } = Astro.props;
 
@@ -17,6 +18,8 @@ const links = [
       <img src="/favicon.svg" alt="" width="30" height="30" class="brand__mark" />
       <span>{SITE_NAME}</span>
     </a>
+
+    <SearchBar />
 
     <nav class="site-nav" aria-label="Navegação principal">
       {links.map((link) => (

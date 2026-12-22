@@ -78,6 +78,7 @@ export function createProductSchema(allowedAffiliateHosts) {
       publication_status: z.enum(PUBLICATION_STATUSES).default('draft'),
       availability_status: z.enum(AVAILABILITY_STATUSES).default('pending_verification'),
       featured: z.coerce.boolean().default(false),
+      is_provisional: z.coerce.boolean().default(false),
       category_ids: z.array(uuidSchema).max(15).optional().default([]),
       mark_checked: z.coerce.boolean().optional().default(false),
     })
@@ -132,6 +133,7 @@ export function createProductSchema(allowedAffiliateHosts) {
         publication_status: data.publication_status,
         availability_status: data.availability_status,
         featured: data.featured,
+        is_provisional: data.is_provisional,
         category_ids: [...new Set(data.category_ids)],
         last_checked_at: data.mark_checked ? new Date().toISOString() : undefined,
       };
@@ -143,6 +145,7 @@ export const productPatchSchema = z
     publication_status: z.enum(PUBLICATION_STATUSES).optional(),
     availability_status: z.enum(AVAILABILITY_STATUSES).optional(),
     featured: z.boolean().optional(),
+    is_provisional: z.boolean().optional(),
     mark_checked: z.boolean().optional(),
   })
   .strict();

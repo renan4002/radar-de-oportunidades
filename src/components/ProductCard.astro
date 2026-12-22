@@ -32,6 +32,7 @@ const shortDescription = truncateText(product.description, 125);
   <div class="product-card__body">
     <div class="product-card__meta">
       {product.featured && <span class="badge badge--featured">Destaque</span>}
+      {product.is_provisional && <span class="badge badge--provisional">Dados provisórios</span>}
       {primaryCategory && (
         <a href={`/categoria/${primaryCategory.slug}`} class="badge badge--neutral" style="text-decoration: none;">
           {primaryCategory.name}

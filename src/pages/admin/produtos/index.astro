@@ -103,6 +103,7 @@ const res = await fetchAdminProducts(adminCtx.supabase, { q, status, availabilit
               <td>
                 <strong><a href={`/admin/produtos/${product.id}`}>{product.name}</a></strong>
                 <div class="small muted">/{product.slug}</div>
+                {product.is_provisional && <span class="badge badge--provisional" style="margin-block-start: 0.35rem;">Dados provisórios</span>}
               </td>
               <td>{formatPrice(product.price)}</td>
               <td><StatusBadge type="publication" value={product.publication_status} /></td>

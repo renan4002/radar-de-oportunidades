@@ -1,6 +1,7 @@
 import { DEFAULT_PAGE_SIZE } from './constants.js';
 import { createPublicSupabaseClient, isSchemaMissingError } from './supabase.js';
 import { sanitizeSearchTerm } from './security.js';
+import { getFirstAffiliateProduct } from './firstAffiliateProduct.js';
 
 /**
  * Normaliza texto para comparação sem acentos e em minúsculas.
@@ -126,6 +127,51 @@ export function filterSortPaginateProducts(products, options = {}) {
 }
 
 /**
+ * Extrai termos de busca a partir da frase digitada pelo visitante, removendo
+ * pontuação e caracteres especiais. Mantém no máximo 6 palavras.
+ */
+export function extractRawSearchTerms(raw, maxTerms = 6) {
+  const sanitized = sanitizeSearchTerm(raw);
+  if (!sanitized) return [];
+
+  return sanitized
+    .replace(/[^\p{L}\p{N}\s-]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, maxTerms)
+    .map((term) => term.slice(0, 60))
+    .filter(Boolean);
+}
+
+/**
+ * Termos normalizados (sem acentos e em minúsculas) usados na pontuação final.
+ */
+export function extractSearchTerms(raw, maxTerms = 6) {
+  return extractRawSearchTerms(raw, maxTerms).map(normalizeText);
+}
+
+/**
+ * Monta o filtro `.or()` do PostgREST para pré-selecionar no banco os produtos
+ * publicados que contenham pelo menos um dos termos ASCII informados.
+ *
+ * Termos digitados com acento ficam apenas para a pontuação final em
+ * `filterSortPaginateProducts`, que compara sem acentos (ILIKE não remove acentos).
+ * Assim "maes solteiras" e "mães solteiras" funcionam da mesma forma.
+ */
+export function buildSearchOrFilter(raw) {
+  const clauses = [];
+
+  for (const term of extractRawSearchTerms(raw)) {
+    if (!/^[\x20-\x7e]+$/.test(term)) continue;
+    const safe = normalizeText(term).replace(/[().,:;*"'\\%_]/g, '').trim();
+    if (!safe) continue;
+    clauses.push(`name.ilike.%${safe}%`, `description.ilike.%${safe}%`);
+  }
+
+  return clauses.join(',');
+}
+
+/**
  * Converte linha retornada pelo PostgREST com joins em objeto de domínio limpo.
  */
 export function normalizeProductRow(row) {
@@ -157,6 +203,7 @@ export function normalizeProductRow(row) {
     publication_status: row.publication_status,
     availability_status: row.availability_status,
     featured: Boolean(row.featured),
+    is_provisional: Boolean(row.is_provisional),
     last_checked_at: row.last_checked_at ?? null,
     created_at: row.created_at,
     updated_at: row.updated_at,
@@ -176,12 +223,32 @@ const PUBLIC_PRODUCT_SELECT = `
   publication_status,
   availability_status,
   featured,
+  is_provisional,
   last_checked_at,
   created_at,
   updated_at,
   platforms ( id, name, slug, website ),
   product_categories ( categories ( id, name, slug, description ) )
 `;
+
+const BOOTSTRAP_NOTICE =
+  'Exibindo o primeiro cadastro real de afiliado em modo provisório (bootstrap local), ' +
+  'porque o Supabase ainda não está configurado ou as migrations SQL não foram aplicadas. ' +
+  'Execute as migrations 0001 a 0004 no SQL Editor do Supabase para ler e administrar ' +
+  'este registro diretamente do banco de dados.';
+
+function buildBootstrapCatalogResult(params) {
+  const result = filterSortPaginateProducts([getFirstAffiliateProduct()], {
+    ...params,
+    includeUnpublished: false,
+  });
+  return {
+    status: 'bootstrap',
+    categories: [],
+    ...result,
+    error: BOOTSTRAP_NOTICE,
+  };
+}
 
 /**
  * Busca categorias públicas com contagem opcional de produtos publicados.
@@ -225,11 +292,11 @@ export async function fetchHomeData(env) {
   const supabase = createPublicSupabaseClient(env);
   if (!supabase) {
     return {
-      status: 'unconfigured',
+      status: 'bootstrap',
       featured: [],
-      recent: [],
+      recent: [getFirstAffiliateProduct()],
       categories: [],
-      error: 'Supabase não configurado neste ambiente.',
+      error: BOOTSTRAP_NOTICE,
     };
   }
 
@@ -256,14 +323,21 @@ export async function fetchHomeData(env) {
 
     const firstError = featuredRes.error || recentRes.error || categoriesRes.error;
     if (firstError) {
+      if (isSchemaMissingError(firstError)) {
+        return {
+          status: 'bootstrap',
+          featured: [],
+          recent: [getFirstAffiliateProduct()],
+          categories: [],
+          error: BOOTSTRAP_NOTICE,
+        };
+      }
       return {
-        status: isSchemaMissingError(firstError) ? 'schema_missing' : 'error',
+        status: 'error',
         featured: [],
         recent: [],
         categories: [],
-        error: isSchemaMissingError(firstError)
-          ? 'Conexão realizada com o Supabase, mas as migrations SQL ainda não foram aplicadas.'
-          : 'Não foi possível consultar o catálogo no momento.',
+        error: 'Não foi possível consultar o catálogo no momento.',
       };
     }
 
@@ -292,18 +366,7 @@ export async function fetchHomeData(env) {
 export async function fetchPublicCatalog(env, params) {
   const supabase = createPublicSupabaseClient(env);
   if (!supabase) {
-    return {
-      status: 'unconfigured',
-      items: [],
-      categories: [],
-      total: 0,
-      page: 1,
-      pageSize: params.pageSize || DEFAULT_PAGE_SIZE,
-      totalPages: 1,
-      hasPrev: false,
-      hasNext: false,
-      error: 'Supabase não configurado neste ambiente.',
-    };
+    return buildBootstrapCatalogResult(params);
   }
 
   try {
@@ -312,9 +375,9 @@ export async function fetchPublicCatalog(env, params) {
       .select(PUBLIC_PRODUCT_SELECT)
       .eq('publication_status', 'published');
 
-    const safeQ = sanitizeSearchTerm(params.q);
-    if (safeQ) {
-      query = query.or(`name.ilike.%${safeQ}%,description.ilike.%${safeQ}%`);
+    const searchFilter = buildSearchOrFilter(params.q);
+    if (searchFilter) {
+      query = query.or(searchFilter);
     }
     if (params.minPrice !== null) {
       query = query.gte('price', params.minPrice);
@@ -333,8 +396,11 @@ export async function fetchPublicCatalog(env, params) {
 
     const err = productsRes.error || categoriesRes.error;
     if (err) {
+      if (isSchemaMissingError(err)) {
+        return buildBootstrapCatalogResult(params);
+      }
       return {
-        status: isSchemaMissingError(err) ? 'schema_missing' : 'error',
+        status: 'error',
         items: [],
         categories: [],
         total: 0,
@@ -343,9 +409,7 @@ export async function fetchPublicCatalog(env, params) {
         totalPages: 1,
         hasPrev: false,
         hasNext: false,
-        error: isSchemaMissingError(err)
-          ? 'Conexão realizada com o Supabase, mas as migrations SQL ainda não foram aplicadas.'
-          : 'Não foi possível carregar os produtos do catálogo.',
+        error: 'Não foi possível carregar os produtos do catálogo.',
       };
     }
 
@@ -389,7 +453,9 @@ export async function fetchPublicCatalog(env, params) {
 export async function fetchPublicProductBySlug(env, slug) {
   const supabase = createPublicSupabaseClient(env);
   if (!supabase) {
-    return { status: 'unconfigured', product: null, error: 'Supabase não configurado.' };
+    return slug === getFirstAffiliateProduct().slug
+      ? { status: 'bootstrap', product: getFirstAffiliateProduct(), error: BOOTSTRAP_NOTICE }
+      : { status: 'not_found', product: null, error: null };
   }
 
   try {
@@ -401,12 +467,15 @@ export async function fetchPublicProductBySlug(env, slug) {
       .maybeSingle();
 
     if (error) {
+      if (isSchemaMissingError(error)) {
+        return slug === getFirstAffiliateProduct().slug
+          ? { status: 'bootstrap', product: getFirstAffiliateProduct(), error: BOOTSTRAP_NOTICE }
+          : { status: 'not_found', product: null, error: null };
+      }
       return {
-        status: isSchemaMissingError(error) ? 'schema_missing' : 'error',
+        status: 'error',
         product: null,
-        error: isSchemaMissingError(error)
-          ? 'As tabelas do banco ainda não foram criadas.'
-          : 'Erro ao consultar este produto.',
+        error: 'Erro ao consultar este produto.',
       };
     }
 
@@ -424,8 +493,14 @@ export async function fetchPublicProductBySlug(env, slug) {
  * Busca lista mínima para sitemap.xml.
  */
 export async function fetchSitemapEntries(env) {
+  const bootstrap = getFirstAffiliateProduct();
   const supabase = createPublicSupabaseClient(env);
-  if (!supabase) return { products: [], categories: [] };
+  if (!supabase) {
+    return {
+      products: [{ slug: bootstrap.slug, updated_at: bootstrap.updated_at }],
+      categories: [],
+    };
+  }
 
   try {
     const [productsRes, categoriesRes] = await Promise.all([
@@ -442,8 +517,14 @@ export async function fetchSitemapEntries(env) {
         .limit(200),
     ]);
 
+    const products = isSchemaMissingError(productsRes.error)
+      ? [{ slug: bootstrap.slug, updated_at: bootstrap.updated_at }]
+      : productsRes.error
+        ? []
+        : productsRes.data || [];
+
     return {
-      products: productsRes.error ? [] : productsRes.data || [],
+      products,
       categories: categoriesRes.error ? [] : categoriesRes.data || [],
     };
   } catch {
